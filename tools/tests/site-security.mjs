@@ -1,13 +1,13 @@
-// Scans the BUILT pages (dist/) of the three sites for things that break the site's Content-Security-Policy or leak:
+// Scans the published pages (public/) for things that break the site's Content-Security-Policy or leak:
 // inline scripts and handlers, javascript: links, plain-http resources, links that open a new tab without rel="noopener",
-// forms that post to another site, published source maps and secrets. Run after `npm run build`.
+// forms that post to another site, published source maps and secrets.
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { allPages, SITES, pagesOf } from "../quality/sites.mjs";
+import { allPages } from "../quality/site.mjs";
 import { findSecrets } from "../lib/secrets.mjs";
 
-const ROOT = resolve(process.env.SITE_ROOT || "dist");
-if (!existsSync(join(ROOT, "index.html"))) { console.error(`${ROOT} has no built site. Run "npm run build" first.`); process.exit(2); }
+const ROOT = resolve(process.env.SITE_ROOT || "public");
+if (!existsSync(join(ROOT, "index.html"))) { console.error(`${ROOT} has no index.html, so there is no site to check.`); process.exit(2); }
 const problems = [];
 const add = (page, msg) => problems.push(`${page}: ${msg}`);
 
@@ -27,7 +27,7 @@ for (const page of allPages(ROOT)) {
   for (const m of html.matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)=["'](https?:\/\/[^"']+)/gi)) if (/<script|rel=["']?stylesheet/i.test(m[0])) add(page, `loads code from another site: ${m[1].slice(0, 60)}`);
 }
 
-// whole built output: source maps, env files, secrets
+// whole published folder: source maps, env files, secrets
 const walk = (dir) => readdirSync(dir).flatMap((e) => { const p = join(dir, e); return statSync(p).isDirectory() ? walk(p) : [p]; });
 let scanned = 0;
 for (const f of walk(ROOT)) {
@@ -37,6 +37,6 @@ for (const f of walk(ROOT)) {
   if (/\.(html|js|mjs|css|json|txt|xml|svg|md)$/i.test(f) && statSync(f).size < 3e6) { scanned++; for (const n of findSecrets(readFileSync(f, "utf8"))) add(rel, `looks like a ${n}`); }
 }
 
-console.log(`Scanned ${allPages(ROOT).length} pages across ${SITES.length} sites (${SITES.map((s) => `${s.name}: ${pagesOf(s, ROOT).length}`).join(", ")}) and ${scanned} published files.`);
+console.log(`Scanned ${allPages(ROOT).length} pages and ${scanned} published files.`);
 if (problems.length) { console.error(problems.map((p) => "FAIL " + p).join("\n")); process.exit(1); }
-console.log("ok built pages: no inline code, unsafe links, cross-site forms, source maps or secrets");
+console.log("ok published pages: no inline code, unsafe links, cross-site forms, source maps or secrets");

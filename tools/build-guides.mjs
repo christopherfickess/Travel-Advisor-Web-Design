@@ -1,25 +1,24 @@
 #!/usr/bin/env node
-// Writes the Travel Advisor's destination pages from its data:
-//   public/travel-advisor/destinations/index.html        (all destinations)
-//   public/travel-advisor/destinations/<slug>/index.html (one guide each)
+// Writes the pages that are generated from the data in public/js:
+//   public/destinations/index.html        (all destinations)
+//   public/destinations/<slug>/index.html (one guide each)
+//   public/field-notes/ and public/packing/
 // Each page is a thin shell: <title>, description, and the component tags.
 // The guide content itself renders from js/destinations.js in the browser.
-// Runs automatically before `npm run build` (the "prebuild" script).
+// Runs in every `npm run build`.
 import { mkdir, writeFile, readFile, readdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { siteOrigin as origin } from "./lib/site-origin.mjs";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..", "public", "travel-advisor");
+const root = join(dirname(fileURLToPath(import.meta.url)), "..", "public");
 const { content } = await import(join(root, "js", "data.js"));
 const { site, destinations, destinationOrder, notes } = content;
 
-// Link previews need absolute image URLs, so they use the site's origin
-// from the Netlify build environment. With none (a local build) the og tags
-// are skipped rather than pointing at the wrong place.
-const origin = (process.env.DEPLOY_PRIME_URL || process.env.URL || "").replace(/\/$/, "");
-
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
+// Link previews need absolute image URLs. With no site address (a local build)
+// they are left out rather than pointing at the wrong place.
 function ogTags({ title, description, path, image }) {
   // The canonical link is always written, and must be an absolute URL (Lighthouse and search engines reject relative ones),
   // so a build with no site address uses example.com like tools/build-seo.mjs. The link-preview tags wait for the real address.

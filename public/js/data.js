@@ -23,7 +23,7 @@ export const content = {
   site: {
     // Where the template is served from. Every internal link and image
     // path is built from this, so moving the site means changing one line.
-    base: "/travel-advisor/",
+    base: "/",
     name: "Gredin Travel Advisor",
     brand: "Gredin",
     tagline: "Travel Advisor",
@@ -51,7 +51,7 @@ export const content = {
       { label: "LinkedIn", href: "https://www.linkedin.com/in/christopher-fickess-223a17182/", external: true },
       { label: "GitHub", href: "https://github.com/christopherfickess", external: true },
       { label: "Travel essentials", href: "packing/" },
-      { label: "More projects", href: "/projects/" },
+      { label: "More projects", href: "https://fickess.starlight-dogfood.me/projects/", external: true },
     ],
   },
 

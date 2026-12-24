@@ -4,20 +4,19 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { SITES, EXTRA_PAGES } from "../quality/sites.mjs";
 
-const pagesAll = [...SITES.flatMap((s) => s.pages || [s.prefix]), ...EXTRA_PAGES];
+const pagesAll = ["/", "/destinations/", "/packing/"];
 const head = (p, extra = "") => `<!doctype html><html><head><title>Page ${p}</title><link rel="canonical" href="${p}">${extra}</head><body><a href="/">home</a><h1 id="top">x</h1>`;
 const build = ({ pages = {}, sitemap, robots } = {}) => {
   const root = mkdtempSync(join(tmpdir(), "integ-"));
   const put = (p, html) => { mkdirSync(join(root, p), { recursive: true }); writeFileSync(join(root, p, "index.html"), html); };
-  for (const p of new Set(["/", ...pagesAll])) put(p, pages[p] ?? head(p) + "</body></html>");
-  writeFileSync(join(root, "sitemap.xml"), sitemap ?? `<urlset>${[...new Set(["/", ...pagesAll])].map((p) => `<url><loc>https://x.test${p}</loc></url>`).join("")}</urlset>`);
+  for (const p of pagesAll) put(p, pages[p] ?? head(p) + "</body></html>");
+  writeFileSync(join(root, "sitemap.xml"), sitemap ?? `<urlset>${pagesAll.map((p) => `<url><loc>https://x.test${p}</loc></url>`).join("")}</urlset>`);
   writeFileSync(join(root, "robots.txt"), robots ?? "User-agent: *\nAllow: /\nSitemap: https://x.test/sitemap.xml\n");
   return root;
 };
 const run = (root) => spawnSync(process.execPath, ["tools/tests/site-integrity.mjs"], { env: { ...process.env, SITE_ROOT: root }, encoding: "utf8" });
-const first = SITES.find((s) => s.prefix).prefix;
+const first = "/packing/";
 
 let root = build(); let r = run(root); assert.equal(r.status, 0, r.stderr + r.stdout); rmSync(root, { recursive: true });
 console.log("ok a sound site passes");

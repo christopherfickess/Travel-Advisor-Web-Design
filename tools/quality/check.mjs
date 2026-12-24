@@ -1,4 +1,4 @@
-// Quality report for the template sites. For each page it checks, in a real
+// Quality report for the site. For each page it checks, in a real
 // browser behind the site's own security headers (public/_headers):
 //   console errors and CSP violations, broken images, sideways scrolling at
 //   phone / tablet / desktop widths, accessibility (axe-core), and page weight.
@@ -9,17 +9,16 @@ import { createServer } from "node:http";
 import { readFileSync, writeFileSync, existsSync, statSync } from "node:fs";
 import { join, extname, resolve } from "node:path";
 import { chromium } from "playwright-core";
-import { allPages, SITES, pagesOf } from "./sites.mjs";
+import { allPages, SITE } from "./site.mjs";
 
-// Check what Netlify actually publishes: the built site in dist/ (run `npm run build` first). SITE_ROOT=public checks the raw folder.
-const ROOT = resolve(process.env.SITE_ROOT || "dist");
-if (!existsSync(join(ROOT, "index.html"))) { console.error(`${ROOT} has no built site. Run "npm run build" first.`); process.exit(2); }
-const PORT = 4488;
+const ROOT = resolve(process.env.SITE_ROOT || "public");
+if (!existsSync(join(ROOT, "index.html"))) { console.error(`${ROOT} has no index.html, so there is no site to check.`); process.exit(2); }
+const PORT = Number(process.env.PORT || 4488);
 const PAGES = process.env.PAGES ? process.env.PAGES.split(",") : allPages(ROOT);
 const WIDTHS = [390, 820, 1440];
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".woff2": "font/woff2", ".json": "application/json", ".xml": "application/xml", ".txt": "text/plain" };
 
-// Use the same headers Netlify will send (the /* block of public/_headers).
+// Use the same headers the host will send (the /* block of public/_headers).
 const headers = {};
 let inAll = false;
 for (const line of readFileSync(join(ROOT, "_headers"), "utf8").split("\n")) {
@@ -32,12 +31,6 @@ for (const line of readFileSync(join(ROOT, "_headers"), "utf8").split("\n")) {
 }
 
 const server = createServer((req, res) => {
-  // The page's optional /api calls get quiet mock answers (no server functions here).
-  if (req.url.startsWith("/api/")) {
-    const body = req.url.startsWith("/api/availability") ? JSON.stringify({ configured: true, payments: false, minLeadDays: 7, closedWeekdays: [], unavailable: [], depositNote: "" }) : "";
-    res.writeHead(body ? 200 : 204, { ...headers, "Content-Type": "application/json" }).end(body);
-    return;
-  }
   let p = decodeURIComponent(req.url.split("?")[0]);
   let f = join(ROOT, p);
   if (existsSync(f) && statSync(f).isDirectory()) f = join(f, "index.html");
@@ -55,8 +48,6 @@ for (const path of PAGES) {
   const row = { path, problems: [], notes: [] };
   for (const width of WIDTHS) {
     const ctx = await browser.newContext({ viewport: { width, height: 900 } });
-    // Third-party calls (GitHub, contribution graphs) are answered locally so a slow or rate-limited service cannot fail the check.
-    await ctx.route((u) => u.hostname !== "localhost", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "{}" }));
     const page = await ctx.newPage();
     const errors = [];
     let bytes = 0;
@@ -89,12 +80,11 @@ for (const path of PAGES) {
       if (!m.desc) row.problems.push("no meta description");
       if (m.h1 !== 1) row.problems.push(`${m.h1} <h1> elements (want 1)`);
       row.notes.push(`${(bytes / 1024).toFixed(0)} KB loaded`);
-      const site = SITES.find((x) => pagesOf(x, ROOT).includes(path));
-      const prefix = Object.entries(site?.budgetPrefixes || {}).find(([k]) => path.startsWith(k));
-      const budget = site?.budgetOverrides?.[path] ?? prefix?.[1] ?? site?.budgetKB;
-      if (budget && bytes / 1024 > budget) {
-        const msg = `page weight ${(bytes / 1024).toFixed(0)} KB is over the ${budget} KB budget for ${site.name}`;
-        // The same build weighs 2 to 6 times more on the CI runner than on a laptop (embedded PDF, image variants), so CI reports and does not fail.
+      const prefixBudget = Object.entries(SITE.budgetPrefixes).find(([prefix]) => path.startsWith(prefix))?.[1];
+      const budget = prefixBudget ?? SITE.budgetKB;
+      if (bytes / 1024 > budget) {
+        const msg = `page weight ${(bytes / 1024).toFixed(0)} KB is over the ${budget} KB budget`;
+        // The same build weighs 2 to 6 times more on the CI runner than on a laptop, so CI reports and does not fail.
         if (process.env.CI) row.notes.push(msg + " (reported only on CI)"); else row.problems.push(msg);
       }
       await page.evaluate(axeSource);
@@ -110,9 +100,8 @@ for (const path of PAGES) {
 
 await browser.close();
 server.close();
-const siteOf = (path) => SITES.find((x) => pagesOf(x, ROOT).includes(path))?.name || "Other pages";
-const out = [`# Quality report`, ``, `Checked ${new Date().toISOString().slice(0, 10)} at widths ${WIDTHS.join(", ")} px, behind the site's real security headers.`, `${rows.length} pages across ${SITES.length} sites.`, ``,
-  ...rows.flatMap((r) => [`## ${r.path}  ${r.problems.length ? "FAIL" : "PASS"}  (${siteOf(r.path)})`, ...(r.problems.length ? r.problems.map((p) => `- ${p}`) : ["- No problems found."]), `- ${r.notes.join("; ")}`, ``])];
+const out = [`# Quality report`, ``, `Checked ${new Date().toISOString().slice(0, 10)} at widths ${WIDTHS.join(", ")} px, behind the site's real security headers.`, `${rows.length} pages.`, ``,
+  ...rows.flatMap((r) => [`## ${r.path}  ${r.problems.length ? "FAIL" : "PASS"}`, ...(r.problems.length ? r.problems.map((p) => `- ${p}`) : ["- No problems found."]), `- ${r.notes.join("; ")}`, ``])];
 writeFileSync("quality-report.md", out.join("\n"));
 console.log(out.join("\n"));
 process.exit(failed ? 1 : 0);

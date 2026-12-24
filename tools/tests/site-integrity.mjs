@@ -1,11 +1,11 @@
-// Internal links, anchors, sitemap, canonical URLs, robots.txt, unique titles and page images, for every page of the three
-// sites in the BUILT output (dist/). Needs no browser and no network. Run after `npm run build`.
+// Internal links, anchors, sitemap, canonical URLs, robots.txt, unique titles and page images, for every page
+// in the published folder (public/). Needs no browser and no network.
 import { readFileSync, existsSync, statSync } from "node:fs";
 import { join, resolve, posix } from "node:path";
-import { allPages } from "../quality/sites.mjs";
+import { allPages } from "../quality/site.mjs";
 
-const ROOT = resolve(process.env.SITE_ROOT || "dist");
-if (!existsSync(join(ROOT, "index.html"))) { console.error(`${ROOT} has no built site. Run "npm run build" first.`); process.exit(2); }
+const ROOT = resolve(process.env.SITE_ROOT || "public");
+if (!existsSync(join(ROOT, "index.html"))) { console.error(`${ROOT} has no index.html, so there is no site to check.`); process.exit(2); }
 const problems = [];
 const add = (page, msg) => problems.push(`${page}: ${msg}`);
 const pages = allPages(ROOT);
@@ -34,7 +34,6 @@ for (const page of pages) {
   for (const [tag, raw] of refs) {
     const v = raw.trim();
     if (!v || /^(mailto:|tel:|sms:|data:|blob:|javascript:|https?:|\/\/)/i.test(v)) continue;
-    if (/^\/(api|\.netlify)\//.test(v)) continue;
     if (tag.toLowerCase() === "link" && /rel=["']?(preconnect|dns-prefetch)/i.test(raw)) continue;
     linkCount++;
     const [pathPart, hash] = v.split("#");
