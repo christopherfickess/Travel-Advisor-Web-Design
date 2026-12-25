@@ -17,12 +17,7 @@ const { site, destinations, destinationOrder, notes } = content;
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
-// Link previews need absolute image URLs. With no site address (a local build)
-// they are left out rather than pointing at the wrong place.
 function ogTags({ title, description, path, image }) {
-  // The canonical link is always written, and must be an absolute URL (Lighthouse and search engines reject relative ones),
-  // so a build with no site address uses example.com like tools/build-seo.mjs. The link-preview tags wait for the real address.
-  if (!origin) return `<link rel="canonical" href="https://example.com${esc(site.base + path)}" />`;
   const url = origin + site.base + path;
   const img = origin + site.base + image;
   return [

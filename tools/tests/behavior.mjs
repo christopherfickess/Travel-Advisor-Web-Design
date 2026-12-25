@@ -86,5 +86,28 @@ try {
     assert.equal(r.single1, null, "one slide never starts a timer");
     await t.done(); ok("seasons ranges (wrapping, split, all year, none, bad input) and slideshow wrap-around");
   }
+  // ---------- contact form ----------
+  {
+    const t = await open("/?to=Paris");
+    const { page } = t;
+    let answer = { status: 502, body: "The message could not be sent." };
+    const posted = [];
+    await page.route("**/api/contact", (route) => { posted.push(new URLSearchParams(route.request().postData())); return route.fulfill({ contentType: "text/plain", ...answer }); });
+    const submit = page.locator(".contact-form button[type=submit]");
+    const status = page.locator(".form-status");
+    await submit.click();
+    assert.equal(posted.length, 0, "an empty form is not sent");
+    await page.fill("[name=name]", "Pat Lee"); await page.fill("[name=email]", "pat@example.com");
+    await submit.click();
+    await status.filter({ hasText: "could not be sent" }).waitFor();
+    assert.equal(posted[0].get("destination"), "Paris", "a guide's link fills in the destination");
+    assert.equal(posted[0].get("company"), "", "the hidden honeypot is sent empty");
+    assert.equal(await page.inputValue("[name=email]"), "pat@example.com", "a failed send keeps what was typed");
+    answer = { status: 200, body: "Thanks, your request is on its way." };
+    await submit.click();
+    await status.filter({ hasText: "on its way" }).waitFor();
+    assert.equal(await page.inputValue("[name=email]"), "", "a good send clears the form");
+    await t.done(); ok("contact form: blocks empty input, keeps the form after a failure, and confirms a good send");
+  }
 } finally { await browser.close(); stop(); }
 console.log("behaviour checks passed");

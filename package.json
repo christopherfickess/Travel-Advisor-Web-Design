@@ -6,18 +6,22 @@
   "scripts": {
     "dev": "npm run build && node tools/quality/serve.mjs",
     "build": "node tools/build-guides.mjs && node tools/build-seo.mjs",
-    "test": "node tools/tests/site-security.test.mjs && node tools/tests/site-integrity.test.mjs",
+    "preview": "npm run build && wrangler dev",
+    "deploy": "node tools/deploy.mjs",
+    "check:fast": "npm test && npm run security:site && npm run integrity",
+    "test": "node --test tools/tests/contact.test.mjs && node tools/tests/site-security.test.mjs && node tools/tests/site-integrity.test.mjs",
     "security:site": "node tools/tests/site-security.mjs",
     "integrity": "node tools/tests/site-integrity.mjs",
     "themes": "node tools/quality/theme-matrix.mjs",
     "behavior": "node tools/tests/behavior.mjs",
     "quality": "node tools/quality/check.mjs",
     "lighthouse": "node tools/quality/lighthouse.mjs",
-    "check:all": "npm run build && npm test && npm run security:site && npm run integrity && npm run themes && npm run behavior && npm run quality && npm run lighthouse"
+    "check:all": "npm run build && npm run check:fast && npm run themes && npm run behavior && npm run quality && npm run lighthouse"
   },
   "devDependencies": {
     "axe-core": "^4.14.0",
     "lighthouse": "^13.6.0",
-    "playwright-core": "^1.65.0"
+    "playwright-core": "^1.65.0",
+    "wrangler": "^4.177.0"
   }
 }

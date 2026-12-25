@@ -634,6 +634,10 @@ main > section h2 {
   left: -9999px;
 }
 
+.form-status:empty {
+  display: none;
+}
+
 /* ---------- footer ---------- */
 .site-foot {
   display: flex;

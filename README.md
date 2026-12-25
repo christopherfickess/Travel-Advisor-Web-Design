@@ -5,8 +5,9 @@ each of eleven cities (London, Paris, Barcelona, Valencia, Curaçao, Antigua,
 San Diego, New York City, Washington D.C., Seattle, Nassau), field notes and
 a packing page. It is a design template, so the business is a placeholder.
 
-It is plain HTML, CSS and JavaScript component classes. The packages in
-`package.json` are only for the checks; nothing from them reaches the site.
+It is plain HTML, CSS and JavaScript component classes, plus a small
+Cloudflare Worker that emails the contact form. The packages in `package.json`
+are only for building, checking and deploying; none of them reach the site.
 
 ## Run it on your computer
 
@@ -18,24 +19,49 @@ npm run dev        # builds, then serves the site at http://localhost:4489
 npm run build      # rewrites the generated pages, sitemap.xml and robots.txt
 npm test           # tests of the check scripts
 npm run check:all  # everything the pull request checks run
+npm run preview    # the site with its contact form, as Cloudflare runs it (sends no real email)
 ```
 
 The browser checks need Chrome: run `npx playwright-core install chromium`
 once, or set `CHROME_PATH` to a Chrome you already have.
 
-## Hosting
+## Deploying
 
-No host is set up yet. Whichever one is chosen:
+Cloudflare builds and deploys the site itself, straight from this repository:
+every merge to `main` goes live. It doesn't use GitHub Actions minutes. If a
+fast check (`npm run check:fast`) fails, nothing is deployed.
 
-- the build command is `npm run build` and the folder to publish is `public/`
-- `SITE_URL` is the site's address, such as `https://travel.example.com`. The
-  build uses it for canonical links, link previews and the sitemap. Netlify
-  provides an address by itself; without one the build uses example.com and
-  leaves the link previews out.
-- `public/_headers` holds the security headers. Cloudflare and Netlify both
-  read it.
-- the contact form is written for Netlify Forms. On any other host it needs
-  something to receive it (see "Deliberately not components").
+`wrangler.jsonc` describes what each deploy sets up: the web address with its
+DNS record and certificate, the security headers and files, the contact form's
+email sender, and its rate limit.
+
+### Connect it (once)
+
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com/?to=/:account/workers-and-pages/create),
+   choose GitHub, then this repository. If it isn't in the list, let the
+   Cloudflare app on GitHub see it.
+2. Fill in:
+
+   | Setting | Value |
+   | --- | --- |
+   | Name | `travel-advisor` (the same as `name` in `wrangler.jsonc`) |
+   | Production branch | `main` |
+   | Build command | `npm run build && npm run check:fast` |
+   | Deploy command | `npm run deploy` |
+   | Builds for other branches | off |
+   | Build variable, type Secret | `CONTACT_TO`: the inbox for contact messages |
+
+3. Deploy.
+
+The inbox must be a confirmed destination address in Cloudflare, and Email
+Sending must be on for `starlight-dogfood.me`. The portfolio's pipeline already
+did both, so use the same inbox as the portfolio, or add another one under
+Compute > Email Service > Email Routing > Destination Addresses.
+
+### Change the web address
+
+Change `pattern` under `routes` in `wrangler.jsonc`, run `npm run build`, and
+commit the result. The domain has to be in the same Cloudflare account.
 
 ## Structure
 
@@ -57,7 +83,10 @@ public/                       everything that is published
   js/components/              one class per UI piece
   js/main.js                  loads the content and registers the components
   fonts/, img/                self-hosted fonts (OFL) and images
+worker/                       server code: emails the contact form
+wrangler.jsonc                Cloudflare settings: address, email sender, rate limit
 tools/
+  deploy.mjs                  the deploy command
   build-guides.mjs            writes the generated pages from the data
   build-seo.mjs               writes sitemap.xml and robots.txt
   photos/refine-photos.py     prepares new photos
@@ -132,7 +161,7 @@ as a custom tag that reads its content by path via `data-from`:
 | `<gta-included>` | `IncludedList` | what every booking covers (extends `DefinitionList`) |
 
 `ContactForm` is a plain class (not a custom element) that wraps the
-static form; it fills "Where to" from a guide's "Plan a trip to …" link
+static form; it sends it without leaving the page, and fills "Where to" from a guide's "Plan a trip to …" link
 (`?to=Paris#contact`).
 
 To add a component: create a class with a `static tag`, a `render(data)`
@@ -148,9 +177,8 @@ changing `site.base` in `data.js`.
 
 - **Home hero headline and intro** stay in `index.html` so they're in the
   page before any JS runs.
-- **Contact form** stays in `index.html` because Netlify only detects
-  forms present in the deployed HTML (`data-netlify="true"`). Submissions
-  appear under the site's Forms tab as `travel-advisor`.
+- **Contact form** stays in `index.html` so it works without JS too. It posts to
+  `/api/contact` (`worker/contact.js`), which emails it. Nothing is stored.
 
 ## Security policy
 

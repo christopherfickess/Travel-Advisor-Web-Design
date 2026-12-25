@@ -1,4 +1,4 @@
-# Security headers for every page. Cloudflare and Netlify both read this file.
+# Security headers for every page. Cloudflare reads this file.
 /*
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff

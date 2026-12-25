@@ -1,0 +1,34 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "travel-advisor", // the project in Cloudflare must have the same name
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+
+  // The site's address. The build uses it for canonical links, link previews and
+  // the sitemap. The first deploy creates its DNS record and certificate.
+  "routes": [{ "pattern": "travel.starlight-dogfood.me", "custom_domain": true }],
+  // Only the address above is public.
+  "workers_dev": false,
+  "preview_urls": false,
+
+  // Only /api/* runs code, everything else is a plain file.
+  "assets": {
+    "directory": "./public",
+    "html_handling": "force-trailing-slash",
+    "run_worker_first": ["/api/*"]
+  },
+
+  // Contact form. The sender's domain must be on in Cloudflare's Email Sending
+  // (the portfolio's pipeline already turned it on for starlight-dogfood.me).
+  "send_email": [{ "name": "CONTACT_EMAIL", "allowed_sender_addresses": ["travel@starlight-dogfood.me"] }],
+  "vars": {
+    "CONTACT_FROM": "travel@starlight-dogfood.me"
+  },
+  // At most 5 messages a minute from one visitor. The id is unique in the Cloudflare account.
+  "ratelimits": [{ "name": "CONTACT_RATE_LIMIT", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } }],
+
+  "observability": { "enabled": true }
+
+  // CONTACT_TO, the inbox that receives the messages, is a secret. It is set in
+  // Cloudflare's build settings (see README.md), never in this file.
+}

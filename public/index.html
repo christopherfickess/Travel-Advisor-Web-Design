@@ -7,7 +7,19 @@
   <meta name="robots" content="index, follow" />
   <meta name="theme-color" content="#14262E" />
   <!-- og:start -->
-  <link rel="canonical" href="https://example.com/" />
+  <link rel="canonical" href="https://travel.starlight-dogfood.me/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Gredin Travel Advisor" />
+  <meta property="og:title" content="Gredin Travel Advisor | Trips planned by a person" />
+  <meta property="og:description" content="Gredin Travel Advisor plans your trip day by day, books it, and stays on call while you travel." />
+  <meta property="og:url" content="https://travel.starlight-dogfood.me/" />
+  <meta property="og:image" content="https://travel.starlight-dogfood.me/img/og/home.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Gredin Travel Advisor | Trips planned by a person" />
+  <meta name="twitter:description" content="Gredin Travel Advisor plans your trip day by day, books it, and stays on call while you travel." />
+  <meta name="twitter:image" content="https://travel.starlight-dogfood.me/img/og/home.jpg" />
   <!-- og:end -->
   <link rel="icon" href="./img/favicon.svg" type="image/svg+xml" />
   <link rel="preload" href="./fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin />
@@ -96,8 +108,7 @@
         <h2 id="contact-title">Book a free planning call</h2>
         <p>Share a rough idea of the trip. Gredin replies within two business days to set up a time.</p>
       </div>
-      <form class="contact-form" name="travel-advisor" method="POST" data-netlify="true" netlify-honeypot="company">
-        <input type="hidden" name="form-name" value="travel-advisor" />
+      <form class="contact-form" method="POST" action="/api/contact">
         <p class="honeypot"><label>Leave this empty <input name="company" tabindex="-1" autocomplete="off" /></label></p>
         <div class="field-row">
           <label class="field">
@@ -124,6 +135,7 @@
           <textarea name="message" rows="5" placeholder="Who's travelling, budget, must-sees"></textarea>
         </label>
         <button class="btn" type="submit">Request a planning call</button>
+        <p class="form-status" role="status"></p>
       </form>
     </section>
   </main>
