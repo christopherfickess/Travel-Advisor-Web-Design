@@ -29,8 +29,12 @@ export async function handleContact(request, env) {
   const line = (name) => field(name).replace(/\s+/g, " ");
 
   // Hidden field that people never see. Bots fill it in, and get a
-  // normal-looking answer so they don't try again.
-  if (field("company")) return reply(200, THANKS);
+  // normal-looking answer so they don't try again. Its name must not be one that
+  // browsers autofill, like "company", or real messages are dropped too.
+  if (field("bot-field")) {
+    console.warn("Contact message dropped: the hidden field was filled in.");
+    return reply(200, THANKS);
+  }
 
   for (const [name, maxLength] of Object.entries(MAX_LENGTH)) {
     if (field(name).length > maxLength) return reply(400, `The ${name} field is too long.`);

@@ -101,7 +101,7 @@ try {
     await submit.click();
     await status.filter({ hasText: "could not be sent" }).waitFor();
     assert.equal(posted[0].get("destination"), "Paris", "a guide's link fills in the destination");
-    assert.equal(posted[0].get("company"), "", "the hidden honeypot is sent empty");
+    assert.equal(posted[0].get("bot-field"), "", "the hidden honeypot is sent empty");
     assert.equal(await page.inputValue("[name=email]"), "pat@example.com", "a failed send keeps what was typed");
     answer = { status: 200, body: "Thanks, your request is on its way." };
     await submit.click();
