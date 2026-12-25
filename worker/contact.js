@@ -47,18 +47,27 @@ export async function handleContact(request, env) {
     console.error("Contact email not sent: the CONTACT_TO secret is not set.");
     return reply(503, "The contact form isn't set up yet.");
   }
+  // Spam filters distrust short, bare messages and ones that seem to come from
+  // someone else. So the email says what it is and which site sent it, and the
+  // visitor's address is listed as a detail, not as a "From:" line.
   try {
     await env.CONTACT_EMAIL.send({
-      from: { email: env.CONTACT_FROM, name: "Travel Advisor contact form" },
+      from: { email: env.CONTACT_FROM, name: "Gredin Travel Advisor" },
       to: env.CONTACT_TO,
       replyTo: { email, name },
-      subject: `Planning call request from ${name}`,
+      subject: `New trip request from ${name}`,
       text: [
-        `From: ${name} <${email}>`,
+        `${name} asked for a planning call through the contact form on ${new URL(request.url).host}.`,
+        "",
+        `Name: ${name}`,
+        `Email: ${email}`,
         `Where to: ${line("destination") || "(not given)"}`,
         `Roughly when: ${line("dates") || "(not given)"}`,
         "",
+        "Message:",
         field("message") || "(no message)",
+        "",
+        `Reply to this email to answer ${name}.`,
       ].join("\n"),
     });
   } catch (error) {
