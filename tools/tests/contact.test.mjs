@@ -1,10 +1,11 @@
 // Tests of the contact form's server code (worker/), with email and the rate limit faked.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { beforeEach, test } from "node:test";
 import worker from "../../worker/index.js";
 
 const SITE = "https://travel.example";
-const goodForm = { name: "Pat Lee", email: "pat@example.com", destination: "Paris", dates: "Late June", message: "Two of us", company: "" };
+const goodForm = { name: "Pat Lee", email: "pat@example.com", destination: "Paris", dates: "Late June", message: "Two of us", "bot-field": "" };
 
 let sentEmails;
 let env;
@@ -29,12 +30,13 @@ test("a good request is emailed with every field, and replies go to the visitor"
   for (const text of ["Paris", "Late June", "Two of us"]) assert.ok(sentEmails[0].text.includes(text), text);
 });
 
-test("bad input, other sites, bots and floods send nothing", async () => {
+test("bad input, other sites, bots and floods send nothing", async (context) => {
+  context.mock.method(console, "warn", () => {});
   assert.equal((await postForm({ ...goodForm, email: "not-an-email" })).status, 400);
   assert.equal((await postForm({ ...goodForm, name: " " })).status, 400);
   assert.equal((await postForm({ ...goodForm, message: "x".repeat(5001) })).status, 400);
   assert.equal((await postForm(goodForm, "https://evil.example")).status, 403);
-  assert.equal((await postForm({ ...goodForm, company: "spam" })).status, 200);
+  assert.equal((await postForm({ ...goodForm, "bot-field": "spam" })).status, 200);
   assert.equal((await worker.fetch(new Request(`${SITE}/api/contact`), env)).status, 405);
   env.CONTACT_RATE_LIMIT.limit = async () => ({ success: false });
   assert.equal((await postForm(goodForm)).status, 429);
@@ -52,4 +54,10 @@ test("a missing inbox or a failed send is reported as an error", async (context)
   assert.equal((await postForm(goodForm)).status, 502);
   delete env.CONTACT_TO;
   assert.equal((await postForm(goodForm)).status, 503);
+});
+
+test("the form's hidden field is the one checked here, and isn't a name browsers autofill", () => {
+  const page = readFileSync(new URL("../../public/index.html", import.meta.url), "utf8");
+  const hiddenField = page.match(/class="honeypot"[\s\S]*?name="([^"]+)"/)[1];
+  assert.equal(hiddenField, "bot-field");
 });
