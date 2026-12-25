@@ -19,7 +19,7 @@
   },
 
   // Contact form. The sender's domain must be on in Cloudflare's Email Sending
-  // (the portfolio's pipeline already turned it on for starlight-dogfood.me).
+  // (tools/setup-cloudflare.mjs turns it on).
   "send_email": [{ "name": "CONTACT_EMAIL", "allowed_sender_addresses": ["travel@starlight-dogfood.me"] }],
   "vars": {
     "CONTACT_FROM": "travel@starlight-dogfood.me"
@@ -29,6 +29,6 @@
 
   "observability": { "enabled": true }
 
-  // CONTACT_TO, the inbox that receives the messages, is a secret. It is set in
-  // Cloudflare's build settings (see README.md), never in this file.
+  // CONTACT_TO, the inbox that receives the messages, is a secret. It comes from
+  // GitHub (see .github/workflows/deploy.yml), never from this file.
 }

@@ -27,36 +27,63 @@ once, or set `CHROME_PATH` to a Chrome you already have.
 
 ## Deploying
 
-Cloudflare builds and deploys the site itself, straight from this repository:
-every merge to `main` goes live. It doesn't use GitHub Actions minutes. If a
-fast check (`npm run check:fast`) fails, nothing is deployed.
+Pick one of the two ways below. The pipeline is the easier one. Both need
+`starlight-dogfood.me` to be in your Cloudflare account.
 
-`wrangler.jsonc` describes what each deploy sets up: the web address with its
-DNS record and certificate, the security headers and files, the contact form's
-email sender, and its rate limit.
+### With the pipeline (recommended)
 
-### Connect it (once)
+`.github/workflows/deploy.yml` runs on every merge to `main`. It builds and
+checks the site, turns on email sending for the domain, registers your inbox,
+and deploys. The deploy creates the web address with its DNS record and
+certificate. Setup only adds what is missing, so it is safe to run again.
 
-1. In the [Cloudflare dashboard](https://dash.cloudflare.com/?to=/:account/workers-and-pages/create),
-   choose GitHub, then this repository. If it isn't in the list, let the
-   Cloudflare app on GitHub see it.
-2. Fill in:
+1. **Create a Cloudflare API token.** Open [this link](https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_routes%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22account_settings%22%2C%22type%22%3A%22read%22%7D%5D&accountId=%2A&zoneId=all&name=Travel%20Advisor%20deploy),
+   which fills in the first five permissions, and add the last two yourself.
+   Under Zone Resources, choose only `starlight-dogfood.me`. If you saved the
+   token you made for the portfolio's pipeline, you can use that one instead:
+   it has the same permissions.
 
-   | Setting | Value |
-   | --- | --- |
-   | Name | `travel-advisor` (the same as `name` in `wrangler.jsonc`) |
-   | Production branch | `main` |
-   | Build command | `npm run build && npm run check:fast` |
-   | Deploy command | `npm run deploy` |
-   | Builds for other branches | off |
-   | Build variable, type Secret | `CONTACT_TO`: the inbox for contact messages |
+   | Scope | Permission | Access | Why |
+   | --- | --- | --- | --- |
+   | Account | Workers Scripts | Edit | Deploy the site |
+   | Account | Account Settings | Read | Deploy the site |
+   | Zone | Workers Routes | Edit | Connect the address |
+   | Zone | DNS | Edit | Add DNS records |
+   | Zone | Zone | Read | Find the domain |
+   | Account | **Email Sending** | Edit | Turn on the contact form's sender |
+   | Account | **Email Routing Addresses** | Edit | Register your inbox |
 
-3. Deploy.
+2. **Add two secrets** in [this repository's Actions secrets](https://github.com/christopherfickess/Travel-Advisor-Web-Design/settings/secrets/actions):
+   - `CLOUDFLARE_API_TOKEN`: the token from step 1
+   - `CONTACT_TO`: the inbox for contact form messages
+3. **Run it.** Merging to `main` starts it, or use **Run workflow** on the
+   [Deploy page](https://github.com/christopherfickess/Travel-Advisor-Web-Design/actions/workflows/deploy.yml). If the inbox is new to
+   Cloudflare, it gets an email with a link to click once. The portfolio's
+   inbox is already confirmed.
 
-The inbox must be a confirmed destination address in Cloudflare, and Email
-Sending must be on for `starlight-dogfood.me`. The portfolio's pipeline already
-did both, so use the same inbox as the portfolio, or add another one under
-Compute > Email Service > Email Routing > Destination Addresses.
+To change a secret, update it in GitHub and run the pipeline again.
+
+While this repository is private, the pipeline uses the GitHub account's
+monthly Actions minutes and can't run when they are used up.
+
+### Manually
+
+Cloudflare builds and deploys the site instead of GitHub, which uses no GitHub
+minutes. Do one or the other, so the site isn't deployed twice.
+
+1. **Turn the pipeline off:** on the [Deploy page](https://github.com/christopherfickess/Travel-Advisor-Web-Design/actions/workflows/deploy.yml),
+   open the **...** menu and choose **Disable workflow**.
+2. **Email:** in Cloudflare under Compute > Email Service, turn on Email
+   Sending for `starlight-dogfood.me`, and add your inbox under Email Routing >
+   Destination Addresses. Skip this if the portfolio already uses both.
+3. **Connect this repository:** Workers & Pages > Create application > GitHub,
+   then choose this repository.
+   - Name: `travel-advisor` (it must match `name` in `wrangler.jsonc`)
+   - Production branch: `main`
+   - Build command: `npm run build && npm run check:fast`
+   - Deploy command: `npm run deploy`
+   - Builds for other branches: off
+   - Build variable, type Secret: `CONTACT_TO`, your inbox
 
 ### Change the web address
 
@@ -85,7 +112,9 @@ public/                       everything that is published
   fonts/, img/                self-hosted fonts (OFL) and images
 worker/                       server code: emails the contact form
 wrangler.jsonc                Cloudflare settings: address, email sender, rate limit
+.github/workflows/            deploy.yml deploys main, quality.yml checks pull requests
 tools/
+  setup-cloudflare.mjs        prepares the Cloudflare account before a deploy
   deploy.mjs                  the deploy command
   build-guides.mjs            writes the generated pages from the data
   build-seo.mjs               writes sitemap.xml and robots.txt
