@@ -1,0 +1,9 @@
+node_modules/
+.wrangler/
+.dev.vars
+.DS_Store
+.vscode/
+
+# reports written by the checks
+quality-report.md
+lighthouse.json

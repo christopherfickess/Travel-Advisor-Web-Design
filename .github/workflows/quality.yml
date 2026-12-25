@@ -1,0 +1,50 @@
+name: Quality checks
+
+# Builds the site and checks every page in a real browser. It deploys nothing:
+# deploy.yml does that after a merge.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - name: Dependency audit (fails on high or critical)
+        run: npm audit --audit-level=high
+      - run: npx playwright-core install --with-deps chromium
+      - run: npm run build
+      - name: Generated pages in the repo are up to date
+        run: |
+          git add --intent-to-add public
+          git diff --exit-code -- public || (echo "::error::Generated files in public/ differ from what the build produces. Run npm run build and commit the result." && exit 1)
+      - name: Tests of the checks themselves
+        run: npm test
+      - name: Page scan (inline code, unsafe links, source maps, secrets)
+        run: npm run security:site
+      - name: Links, anchors, sitemap, canonicals and robots.txt
+        run: npm run integrity
+      - name: Contrast in light and dark mode
+        run: npm run themes
+      - name: Contact form, photo viewer, slideshow and season chart
+        run: npm run behavior
+      - name: Every page at three widths (errors, images, sideways scroll, accessibility)
+        run: npm run quality
+      - name: Lighthouse (mobile)
+        run: npm run lighthouse
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: quality-report
+          path: |
+            quality-report.md
+            lighthouse.json

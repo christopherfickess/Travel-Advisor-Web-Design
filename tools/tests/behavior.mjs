@@ -1,0 +1,113 @@
+// Behaviour of the site in a real browser, served from public/ with its real headers.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { chromium } from "playwright-core";
+
+const PORT = 4521, BASE = `http://localhost:${PORT}`;
+const srv = spawn(process.execPath, ["tools/quality/serve.mjs"], { env: { ...process.env, PORT: String(PORT) }, stdio: "ignore" });
+const stop = () => srv.kill();
+process.on("exit", stop);
+for (let i = 0; ; i++) { try { if ((await fetch(BASE + "/")).ok) break; } catch {} if (i > 60) throw new Error("server did not start"); await new Promise((r) => setTimeout(r, 250)); }
+
+const ok = (m) => console.log("ok " + m);
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ["--no-sandbox"] });
+// Every test gets a fresh context, fails on any console or page error, and keeps third-party requests off the network.
+async function open(path, { reducedMotion = "no-preference" } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion });
+  await ctx.route(/^https?:\/\/(?!localhost)/, (r) => r.abort());
+  const page = await ctx.newPage(); const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && !/Failed to load resource|net::ERR/.test(m.text()) && errors.push(m.text()));
+  await page.goto(BASE + path, { waitUntil: "load" });
+  return { page, ctx, errors, done: async () => { assert.deepEqual(errors, [], `${path}: ${errors.join(" | ")}`); await ctx.close(); } };
+}
+try {
+  // ---------- lightbox, slideshow, seasons ----------
+  {
+    const t = await open("/destinations/paris/");
+    const { page } = t;
+    await page.waitForSelector(".photo-hero-slide.is-active img[data-full]");
+    const imgs = await page.$$("img[data-full]");
+    assert.ok(imgs.length >= 2, "paris has several enlargeable photos");
+    await page.click(".photo-hero-enlarge");
+    await page.waitForSelector("dialog.lightbox[open]");
+    const count = await page.textContent(".lightbox-count");
+    assert.match(count, /1\s*(\/|of)\s*\d+/);
+    const at = (n) => page.waitForFunction((n) => new RegExp("^\\s*" + n + "\\s*(/|of)").test(document.querySelector(".lightbox-count")?.textContent || ""), n, { timeout: 5000 });
+    await page.keyboard.press("ArrowRight"); await at(2).catch(() => { throw new Error("the right arrow did not move to photo 2"); });
+    await page.keyboard.press("ArrowLeft"); await at(1);
+    await page.keyboard.press("ArrowLeft"); await at(count.match(/(\d+)\s*$/)[1]).catch(() => { throw new Error("going back from the first photo did not wrap to the last"); });
+    assert.ok(await page.$eval(".lightbox-close", (b) => b.getAttribute("aria-label")), "the close button is labelled");
+    const focusInside = await page.evaluate(() => document.querySelector("dialog.lightbox").contains(document.activeElement) || document.activeElement === document.body);
+    assert.ok(focusInside, "focus is in the viewer, not on the page behind it");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector("dialog.lightbox")?.open);
+    assert.equal(await page.locator("dialog.lightbox[open]").count(), 0, "Escape closes the viewer");
+    await page.click(".photo-hero-enlarge"); await page.click(".lightbox-close");
+    await page.waitForFunction(() => !document.querySelector("dialog.lightbox")?.open);
+    assert.equal(await page.locator("dialog.lightbox[open]").count(), 0, "the close button closes it");
+    await t.done(); ok("lightbox opens, steps with arrow keys, wraps, closes with Escape and the button");
+  }
+  {
+    const t = await open("/destinations/paris/", { reducedMotion: "reduce" });
+    const { page } = t;
+    await page.waitForSelector(".photo-hero-slide.is-active");
+    const first = await page.$eval(".photo-hero-slide.is-active img", (i) => i.currentSrc || i.src);
+    await page.waitForTimeout(1500);
+    assert.equal(await page.$eval(".photo-hero-slide.is-active img", (i) => i.currentSrc || i.src), first, "with reduced motion the slideshow never advances by itself");
+    await page.click('.photo-hero-arrow[data-step="1"]');
+    assert.notEqual(await page.$eval(".photo-hero-slide.is-active img", (i) => i.currentSrc || i.src), first, "the arrow still moves it");
+    assert.equal(await page.locator('.photo-hero-slide[aria-hidden="false"]').count(), 1, "exactly one slide is exposed to screen readers");
+    await page.click('.photo-hero-arrow[data-step="-1"]');
+    assert.equal(await page.$eval(".photo-hero-slide.is-active img", (i) => i.currentSrc || i.src), first, "previous returns to the first photo");
+    await t.done(); ok("slideshow does not auto-advance with reduced motion, arrows work, one slide is exposed at a time");
+  }
+  {
+    const t = await open("/");
+    const r = await t.page.evaluate(async () => {
+      const { Seasons } = await import("/js/lib/seasons.js");
+      const out = {};
+      out.range = new Seasons([2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]).bestRanges();
+      out.split = new Seasons([0, 0, 2, 2, 2, 0, 0, 0, 2, 2, 0, 0]).bestRanges();
+      out.all = new Seasons(Array(12).fill(2)).bestRanges();
+      out.none = new Seasons(Array(12).fill(1)).bestRanges();
+      out.single = new Seasons([0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0]).bestRanges();
+      for (const bad of [[], [1, 2], null, "x", Array(13).fill(1)]) { try { new Seasons(bad); out["bad" + JSON.stringify(bad)] = "accepted"; } catch (e) { out["bad" + JSON.stringify(bad)] = "refused"; } }
+      const { Slideshow } = await import("/js/lib/slideshow.js");
+      const seen = []; const s = new Slideshow({ count: 3, onChange: (i) => seen.push(i) });
+      s.goTo(-1); s.next(); s.next(); s.prev(); s.stop();
+      out.seen = seen; out.single1 = (() => { const o = new Slideshow({ count: 1, onChange() {} }); o.start(); return o.timer; })();
+      return out;
+    });
+    assert.equal(r.range, "Dec–Feb", "a best run that wraps from December to January reads as one range");
+    assert.equal(r.split, "Mar–May, Sep–Oct"); assert.equal(r.all, "All year"); assert.equal(r.none, ""); assert.equal(r.single, "Jun");
+    for (const [k, v] of Object.entries(r)) if (k.startsWith("bad")) assert.equal(v, "refused", `Seasons ${k}`);
+    assert.deepEqual(r.seen, [2, 0, 1, 0], "the slideshow wraps both ways");
+    assert.equal(r.single1, null, "one slide never starts a timer");
+    await t.done(); ok("seasons ranges (wrapping, split, all year, none, bad input) and slideshow wrap-around");
+  }
+  // ---------- contact form ----------
+  {
+    const t = await open("/?to=Paris");
+    const { page } = t;
+    let answer = { status: 502, body: "The message could not be sent." };
+    const posted = [];
+    await page.route("**/api/contact", (route) => { posted.push(new URLSearchParams(route.request().postData())); return route.fulfill({ contentType: "text/plain", ...answer }); });
+    const submit = page.locator(".contact-form button[type=submit]");
+    const status = page.locator(".form-status");
+    await submit.click();
+    assert.equal(posted.length, 0, "an empty form is not sent");
+    await page.fill("[name=name]", "Pat Lee"); await page.fill("[name=email]", "pat@example.com");
+    await submit.click();
+    await status.filter({ hasText: "could not be sent" }).waitFor();
+    assert.equal(posted[0].get("destination"), "Paris", "a guide's link fills in the destination");
+    assert.equal(posted[0].get("company"), "", "the hidden honeypot is sent empty");
+    assert.equal(await page.inputValue("[name=email]"), "pat@example.com", "a failed send keeps what was typed");
+    answer = { status: 200, body: "Thanks, your request is on its way." };
+    await submit.click();
+    await status.filter({ hasText: "on its way" }).waitFor();
+    assert.equal(await page.inputValue("[name=email]"), "", "a good send clears the form");
+    await t.done(); ok("contact form: blocks empty input, keeps the form after a failure, and confirms a good send");
+  }
+} finally { await browser.close(); stop(); }
+console.log("behaviour checks passed");

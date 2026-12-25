@@ -1,0 +1,55 @@
+// Tests of the contact form's server code (worker/), with email and the rate limit faked.
+import assert from "node:assert/strict";
+import { beforeEach, test } from "node:test";
+import worker from "../../worker/index.js";
+
+const SITE = "https://travel.example";
+const goodForm = { name: "Pat Lee", email: "pat@example.com", destination: "Paris", dates: "Late June", message: "Two of us", company: "" };
+
+let sentEmails;
+let env;
+beforeEach(() => {
+  sentEmails = [];
+  env = {
+    CONTACT_FROM: "form@travel.example",
+    CONTACT_TO: "owner@travel.example",
+    CONTACT_EMAIL: { send: async (message) => sentEmails.push(message) },
+    CONTACT_RATE_LIMIT: { limit: async () => ({ success: true }) },
+  };
+});
+
+const postForm = (fields, origin = SITE) =>
+  worker.fetch(new Request(`${SITE}/api/contact`, { method: "POST", headers: { origin }, body: new URLSearchParams(fields) }), env);
+
+test("a good request is emailed with every field, and replies go to the visitor", async () => {
+  assert.equal((await postForm(goodForm)).status, 200);
+  assert.equal(sentEmails.length, 1);
+  assert.equal(sentEmails[0].to, "owner@travel.example");
+  assert.deepEqual(sentEmails[0].replyTo, { email: "pat@example.com", name: "Pat Lee" });
+  for (const text of ["Paris", "Late June", "Two of us"]) assert.ok(sentEmails[0].text.includes(text), text);
+});
+
+test("bad input, other sites, bots and floods send nothing", async () => {
+  assert.equal((await postForm({ ...goodForm, email: "not-an-email" })).status, 400);
+  assert.equal((await postForm({ ...goodForm, name: " " })).status, 400);
+  assert.equal((await postForm({ ...goodForm, message: "x".repeat(5001) })).status, 400);
+  assert.equal((await postForm(goodForm, "https://evil.example")).status, 403);
+  assert.equal((await postForm({ ...goodForm, company: "spam" })).status, 200);
+  assert.equal((await worker.fetch(new Request(`${SITE}/api/contact`), env)).status, 405);
+  env.CONTACT_RATE_LIMIT.limit = async () => ({ success: false });
+  assert.equal((await postForm(goodForm)).status, 429);
+  assert.equal(sentEmails.length, 0);
+});
+
+test("line breaks in a name cannot add email headers", async () => {
+  await postForm({ ...goodForm, name: "Pat\r\nBcc: someone@example.com" });
+  assert.doesNotMatch(sentEmails[0].subject, /[\r\n]/);
+});
+
+test("a missing inbox or a failed send is reported as an error", async (context) => {
+  context.mock.method(console, "error", () => {});
+  env.CONTACT_EMAIL.send = async () => { throw new Error("not verified"); };
+  assert.equal((await postForm(goodForm)).status, 502);
+  delete env.CONTACT_TO;
+  assert.equal((await postForm(goodForm)).status, 503);
+});
