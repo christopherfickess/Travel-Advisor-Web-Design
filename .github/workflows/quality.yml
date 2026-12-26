@@ -37,6 +37,8 @@ jobs:
         run: npm run themes
       - name: Contact form, photo viewer, slideshow and season chart
         run: npm run behavior
+      - name: Accounts, with a real passkey and database (run on this machine)
+        run: npm run accounts
       - name: Every page at three widths (errors, images, sideways scroll, accessibility)
         run: npm run quality
       - name: Lighthouse (mobile)

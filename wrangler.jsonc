@@ -24,8 +24,15 @@
   "vars": {
     "CONTACT_FROM": "travel@starlight-dogfood.me"
   },
-  // At most 5 messages a minute from one visitor. The id is unique in the Cloudflare account.
-  "ratelimits": [{ "name": "CONTACT_RATE_LIMIT", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } }],
+  // At most 5 messages and 30 account requests a minute from one visitor. The ids are unique in the Cloudflare account.
+  "ratelimits": [
+    { "name": "CONTACT_RATE_LIMIT", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } },
+    { "name": "ACCOUNT_RATE_LIMIT", "namespace_id": "1003", "simple": { "limit": 30, "period": 60 } }
+  ],
+
+  // Customer accounts (worker/account/), in Cloudflare's free database. It is found by its name.
+  // tools/setup-cloudflare.mjs creates it, and tools/deploy.mjs applies the files in migrations/.
+  "d1_databases": [{ "binding": "DB", "database_name": "travel-advisor", "migrations_dir": "migrations" }],
 
   "observability": { "enabled": true }
 

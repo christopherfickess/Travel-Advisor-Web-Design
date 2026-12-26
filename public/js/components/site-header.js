@@ -19,6 +19,7 @@ export class SiteHeader extends Component {
           <ul>
             ${site.nav.map((item) => html`<li><a href="${link(item.href)}"${this.isCurrent(item.href) ? html` aria-current="page"` : ""}>${item.label}</a></li>`)}
           </ul>
+          <a class="nav-account" href="${link(site.account.href)}"${this.isCurrent(site.account.href) ? html` aria-current="page"` : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 20.5c1-4 4-6 8-6s7 2 8 6" /></svg><span>${site.account.label}</span></a>
           <a class="btn btn-small" href="${link(site.cta.href)}">${site.cta.label}</a>
         </nav>
       </header>

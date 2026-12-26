@@ -4,6 +4,7 @@ import { createSecureServer } from "node:http2";
 import { execFileSync } from "node:child_process";
 import { readFileSync, existsSync, statSync } from "node:fs";
 import { join, extname, resolve } from "node:path";
+import { SIGNED_OUT } from "./site.mjs";
 const ROOT = resolve(process.env.SITE_ROOT || "public");
 const PORT = Number(process.env.PORT || 4489);
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".woff2": "font/woff2", ".json": "application/json", ".xml": "application/xml", ".txt": "text/plain" };
@@ -17,6 +18,7 @@ for (const line of readFileSync(join(ROOT, "_headers"), "utf8").split("\n")) {
 // H2=1 serves over HTTP/2 with a throwaway certificate, like a real host does, so
 // Lighthouse timings are not skewed by HTTP/1.1's six-connection limit.
 const handler = (req, res) => {
+  if (req.url === SIGNED_OUT.path) return res.writeHead(200, { ...headers, "Content-Type": "application/json" }).end(SIGNED_OUT.body);
   let f = join(ROOT, decodeURIComponent(req.url.split("?")[0]));
   if (existsSync(f) && statSync(f).isDirectory()) f = join(f, "index.html");
   if (!f.startsWith(ROOT) || !existsSync(f)) return res.writeHead(404, headers).end("not found");

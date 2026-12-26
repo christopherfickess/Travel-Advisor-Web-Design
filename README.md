@@ -6,8 +6,9 @@ San Diego, New York City, Washington D.C., Seattle, Nassau), field notes and
 a packing page. It is a design template, so the business is a placeholder.
 
 It is plain HTML, CSS and JavaScript component classes, plus a small
-Cloudflare Worker that emails the contact form. The packages in `package.json`
-are only for building, checking and deploying; none of them reach the site.
+Cloudflare Worker that emails the contact form and runs the demo customer
+accounts. One package, `@simplewebauthn/server`, runs in the Worker. The others
+in `package.json` are only for building, checking and deploying.
 
 ## Run it on your computer
 
@@ -19,7 +20,8 @@ npm run dev        # builds, then serves the site at http://localhost:4489
 npm run build      # rewrites the generated pages, sitemap.xml and robots.txt
 npm test           # tests of the check scripts
 npm run check:all  # everything the pull request checks run
-npm run preview    # the site with its contact form, as Cloudflare runs it (sends no real email)
+npm run preview    # the site with its contact form and accounts, as Cloudflare runs it, at
+                   # http://localhost:8787 (no real email, and a database of its own)
 ```
 
 The browser checks need Chrome: run `npx playwright-core install chromium`
@@ -33,15 +35,15 @@ Pick one of the two ways below. The pipeline is the easier one. Both need
 ### With the pipeline (recommended)
 
 `.github/workflows/deploy.yml` runs on every merge to `main`. It builds and
-checks the site, turns on email sending for the domain, registers your inbox,
-and deploys. The deploy creates the web address with its DNS record and
+checks the site, creates the accounts database, turns on email sending for the
+domain, registers your inbox, and deploys. The deploy creates the web address with its DNS record and
 certificate. Setup only adds what is missing, so it is safe to run again.
 
 1. **Create a Cloudflare API token.** Open [this link](https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_routes%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22account_settings%22%2C%22type%22%3A%22read%22%7D%5D&accountId=%2A&zoneId=all&name=Travel%20Advisor%20deploy),
-   which fills in the first five permissions, and add the last two yourself.
+   which fills in the first five permissions, and add the last three yourself.
    Under Zone Resources, choose only `starlight-dogfood.me`. If you saved the
    token you made for the portfolio's pipeline, you can use that one instead:
-   it has the same permissions.
+   it needs D1 added, and has the rest.
 
    | Scope | Permission | Access | Why |
    | --- | --- | --- | --- |
@@ -52,6 +54,11 @@ certificate. Setup only adds what is missing, so it is safe to run again.
    | Zone | Zone | Read | Find the domain |
    | Account | **Email Sending** | Edit | Turn on the contact form's sender |
    | Account | **Email Routing Addresses** | Edit | Register your inbox |
+   | Account | **D1** | Edit | Create and update the accounts database |
+
+   To add a permission to a token you already have, open
+   [API Tokens](https://dash.cloudflare.com/profile/api-tokens), choose **...** >
+   **Edit** beside it, and save. The token itself stays the same.
 
 2. **Add two secrets** in [this repository's Actions secrets](https://github.com/christopherfickess/Travel-Advisor-Web-Design/settings/secrets/actions):
    - `CLOUDFLARE_API_TOKEN`: the token from step 1
@@ -76,7 +83,9 @@ minutes. Do one or the other, so the site isn't deployed twice.
 2. **Email:** in Cloudflare under Compute > Email Service, turn on Email
    Sending for `starlight-dogfood.me`, and add your inbox under Email Routing >
    Destination Addresses. Skip this if the portfolio already uses both.
-3. **Connect this repository:** Workers & Pages > Create application > GitHub,
+3. **Accounts database:** run `npx wrangler d1 create travel-advisor` once. The
+   build's API token also needs Account > D1 > Edit.
+4. **Connect this repository:** Workers & Pages > Create application > GitHub,
    then choose this repository.
    - Name: `travel-advisor` (it must match `name` in `wrangler.jsonc`)
    - Production branch: `main`
@@ -98,7 +107,8 @@ public/                       everything that is published
   destinations/               all destinations, and one guide each (generated)
   field-notes/, packing/      notes and travel essentials         (generated)
   sample-trip/                demo of a client's private trip page (generated)
-  privacy/                    what the contact form collects      (generated)
+  account/                    customer accounts                   (generated)
+  privacy/                    what is collected, and why          (generated)
   sitemap.xml, robots.txt     for search engines                  (generated)
   _headers                    security headers
   css/style.css               tokens, layout, components, responsive rules
@@ -110,11 +120,13 @@ public/                       everything that is published
   js/notes.js                 field notes
   js/testimonials.js          empty until there are real quotes; never invent them
   js/core.js                  Component base class, html`` escaping, link()
-  js/lib/                     Seasons, Photo, Slideshow, Lightbox and currency rates
+  js/lib/                     passkeys, account calls, Seasons, Photo, Slideshow, Lightbox and currency rates
   js/components/              one class per UI piece
   js/main.js                  loads the content and registers the components
   fonts/, img/                self-hosted fonts (OFL) and images
-worker/                       server code: emails the contact form
+worker/contact.js             server code: emails the contact form
+worker/account/               server code: customer accounts
+migrations/                   the accounts database, one file per change
 wrangler.jsonc                Cloudflare settings: address, email sender, rate limit
 .github/workflows/            deploy.yml deploys main, quality.yml checks pull requests
 tools/
@@ -201,6 +213,7 @@ as a custom tag that reads its content by path via `data-from`:
 | `<gta-fees-note>` | `FeesNote` | says the prices under "What you pay" are examples (`feesNote` in `js/data.js`). Set real fees and clear the note together |
 | `<gta-portal>` | `ClientPortal` | the sample client page: days, bookings, checklist, messages. A demo, so nothing is saved or sent |
 | `<gta-portal-preview>` | `PortalPreview` | a few of its bookings, on the home page |
+| `<gta-account>` | `AccountPage` | sign up, sign in, recovery codes, and the signed-in account |
 
 `ContactForm` is a plain class (not a custom element) that wraps the
 static form; it sends it without leaving the page, offers call days from
@@ -215,6 +228,26 @@ Links and image paths in data are written relative to the site
 (`"destinations/"`, `"img/x.webp"`); `link()` in `core.js` prefixes
 `site.base` so they work from any page depth. Moving the template means
 changing `site.base` in `data.js`.
+
+## Customer accounts
+
+Demo accounts only: people pick a name, and nothing else is asked for.
+
+- **Passkeys, no passwords.** The device checks the fingerprint, face or PIN and
+  sends back a signature. The database holds only the public half of the key.
+  A passkey only works on the web address it was made on, so changing the
+  address means everyone needs a new one (a recovery code gets them in).
+- **Recovery codes.** Ten at sign-up, each works once, stored as hashes.
+- **Sessions.** A random token in an `HttpOnly` cookie, stored as a hash, for 30
+  days. Changing how an account is signed in to needs a sign-in from the last
+  ten minutes.
+- **Cost.** The database is Cloudflare D1 on the free plan. Over the free daily
+  limit, accounts stop until midnight UTC and nothing is charged. The rest of
+  the site and the contact form keep working.
+
+To change the database, add a file to `migrations/` with the next number. Never
+edit one that has been deployed. `npm run accounts` tests all of it in a browser
+with a pretend fingerprint reader.
 
 ## Deliberately not components
 

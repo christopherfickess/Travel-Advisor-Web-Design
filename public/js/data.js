@@ -39,6 +39,7 @@ export const content = {
       { label: "Questions", href: "#faq" },
       { label: "Field notes", href: "field-notes/" },
     ],
+    account: { label: "Your account", href: "account/" },
     cta: { label: "Book a call", href: "#contact" },
     // The fixed bar at the bottom of phone screens. To offer calling or
     // texting, add { label: "Call", href: "tel:+15555550100" } and
@@ -54,6 +55,7 @@ export const content = {
       { label: "LinkedIn", href: "https://www.linkedin.com/in/christopher-fickess-223a17182/", external: true },
       { label: "GitHub", href: "https://github.com/christopherfickess", external: true },
       { label: "Travel essentials", href: "packing/" },
+      { label: "Your account", href: "account/" },
       { label: "Privacy", href: "privacy/" },
       { label: "More projects", href: "https://fickess.starlight-dogfood.me/projects/", external: true },
     ],
@@ -133,8 +135,9 @@ export const content = {
     { term: "What the form collects", text: "Your name, your email address, and whatever you choose to tell us about the trip." },
     { term: "Where it goes", text: "The form sends one email to our inbox. The website keeps no copy. The email stays in the inbox until it is deleted." },
     { term: "What it is used for", text: "Answering you and planning your trip. It is not sold, and it is not used for a mailing list." },
-    { term: "Cookies and tracking", text: "This site's own pages set no cookies and load no ads or tracking scripts." },
-    { term: "Who runs the website", text: "Cloudflare hosts the site and delivers the form's email. Like any host, it handles technical details such as your IP address to serve pages and block abuse, and it may set a security cookie." },
+    { term: "Demo accounts", text: "An account is for trying the site out, so please don't enter real personal details. It holds the name you pick, the public half of each passkey, scrambled copies of your recovery codes, and the browser and time of each sign-in. Your fingerprint or face stays on your device and is never sent to us." },
+    { term: "Cookies and tracking", text: "Signing in sets one cookie that keeps you signed in for up to 30 days, and a second one for a few minutes while your passkey is checked. Without an account, this site's own pages set no cookies. There are no ads or tracking scripts." },
+    { term: "Who runs the website", text: "Cloudflare hosts the site, stores the demo accounts, and delivers the form's email. Like any host, it handles technical details such as your IP address to serve pages and block abuse, and it may set a security cookie." },
     { term: "Seeing or deleting your details", text: "Send a message through the contact form from the same email address, and ask for a copy or for your messages to be deleted." },
   ],
 

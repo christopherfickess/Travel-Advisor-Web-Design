@@ -17,6 +17,7 @@ import { PhotoGallery } from "./components/photo-gallery.js";
 import { ProofStrip, DestinationPills, Faq, FeaturedTrips, About, FeesNote, QuoteBlock } from "./components/home-extras.js";
 import { MonthPicker, Testimonials, NoteList, NotePage, Essentials } from "./components/explore.js";
 import { ClientPortal, PortalPreview } from "./components/client-portal.js";
+import { AccountPage } from "./components/account-page.js";
 import { ContactForm } from "./components/contact-form.js";
 import { Lightbox } from "./lib/lightbox.js";
 
@@ -52,6 +53,7 @@ setStore(content);
   Essentials,
   ClientPortal,
   PortalPreview,
+  AccountPage,
 ].forEach((C) => C.define());
 
 ContactForm.attach()?.prefillFromQuery().prepareCallTime();
