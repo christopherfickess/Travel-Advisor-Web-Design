@@ -113,7 +113,7 @@ public/                       the site's source
   field-notes/, packing/      notes and travel essentials         (generated)
   sample-trip/                demo of a client's private trip page (generated)
   account/                    customer accounts and their trips   (generated)
-  admin/                      the owner's page                    (generated)
+  admin/                      the admins' page                    (generated)
   privacy/                    what is collected, and why          (generated)
   404.html                    shown for a wrong address           (generated)
   sitemap.xml, robots.txt     for search engines                  (generated)
@@ -225,8 +225,8 @@ as a custom tag that reads its content by path via `data-from`:
 | `<gta-portal>` | `ClientPortal` | the sample client page: days, bookings, checklist, messages. A demo, so nothing is saved or sent |
 | `<gta-portal-preview>` | `PortalPreview` | a few of its bookings, on the home page |
 | `<gta-account>` | `AccountPage` | sign up, sign in, backup codes, profile photo, saved trips and past requests |
-| `<gta-trip>` | `TripPage` | a trip the owner planned, as its client sees it. Draws the same page as `ClientPortal` |
-| `<gta-admin>` | `AdminPage` | the owner's page, with `admin-trip.js` and `admin-settings.js` |
+| `<gta-trip>` | `TripPage` | a trip an admin planned, as its client sees it. Draws the same page as `ClientPortal` |
+| `<gta-admin>` | `AdminPage` | the admins' page, with `admin-trip.js` and `admin-settings.js` |
 | `<gta-save-trip>` | `SaveTrip` | the "Save this trip" button on a guide |
 | `<gta-security>` | `SecuritySettings` | password, passkeys, signed-in devices, authenticator app, backup codes, data. Shares `AccountView` with `AccountPage` |
 
@@ -305,17 +305,17 @@ with a pretend fingerprint reader.
 
 ## Admin page
 
-`/admin/` is for the one owner of the site. It lists contact form requests, plans
+`/admin/` is for the people who run the site. It lists contact form requests, plans
 trips and shares them with clients, and changes the site's settings.
 
-- **Becoming the owner.** Sign in, open `/admin/`, and choose **Email the link**. The
-  link goes to the `CONTACT_TO` inbox, works once within an hour, and only for the
-  account that asked. After that nobody can ask again. Registering a certain
-  username or email address gives no access.
-- **Two steps.** An owner with a password also has to turn on the authenticator app.
-  An owner who only uses passkeys is fine as is.
-- **Changing the owner.** Delete the owner's account, or if you can't sign in to it any more, run
-  `npx wrangler d1 execute DB --remote --command "DELETE FROM site_owner"`. Then ask for a new link.
+- **Who sees it.** Only admins. Everyone else gets the normal "page not found" at `/admin/`, and the
+  account page shows an **Admin page** button to admins only.
+- **Adding or removing an admin.** Create a normal account on the site first. Then open the
+  [Admins workflow](https://github.com/christopherfickess/Travel-Advisor-Web-Design/actions/workflows/admins.yml), choose **Run workflow**, and type
+  the username. Only people who can change this repository can run it, and nothing on the site itself can make an
+  admin. The log is public, so it never shows the username.
+- **Two steps.** An admin with a password also has to turn on the authenticator app. An admin who
+  only uses passkeys is fine as is.
 - **Requests** are kept for 12 months (`KEEP_FOR` in `worker/admin/requests.js`, and the
   privacy text in `js/data.js`). The email is still sent as before.
 - **Trips** start empty, or from a guide's sample plan. A trip belongs to the account that sent

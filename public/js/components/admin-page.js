@@ -1,7 +1,5 @@
 import { html, link, resolve } from "../core.js";
 import { callAccount } from "../lib/account-api.js";
-import { setAccountHint } from "../lib/account-hint.js";
-import { callAccountVerified } from "../lib/confirm-identity.js";
 import { tripDates } from "../lib/trip-plan.js";
 import { AccountView } from "./account-view.js";
 import { showSettings } from "./admin-settings.js";
@@ -12,19 +10,15 @@ const STATUS = { new: "New", planning: "Planning", closed: "Closed" };
 const day = (seconds) => new Date(seconds * 1000).toLocaleDateString("en-US", { dateStyle: "medium" });
 
 // <gta-admin>
-// The owner's page: trip requests, the trips they plan, and the site's settings.
+// The admins' page: trip requests, the trips they plan, and the site's settings.
 // Which view shows is in the address after the #. The server checks who is
-// asking every time (worker/admin/owner.js), so nothing here has to be secret.
+// asking every time (worker/admin/access.js), so nothing here has to be secret.
 export class AdminPage extends AccountView {
   static tag = "gta-admin";
 
   afterRender() {
-    this.takeClaimLink();
     super.afterRender();
-    window.addEventListener("hashchange", () => {
-      this.takeClaimLink();
-      this.load().catch((error) => this.say(error.message));
-    });
+    window.addEventListener("hashchange", () => this.load().catch((error) => this.say(error.message)));
     // Typing that isn't saved: the browser asks before the page closes, and a link inside it needs a second press.
     this.addEventListener("input", ({ target }) => (this.unsaved ||= Boolean(target.closest("[data-keep]"))));
     window.addEventListener("beforeunload", (event) => this.unsaved && event.preventDefault());
@@ -34,14 +28,6 @@ export class AdminPage extends AccountView {
       this.unsaved = false;
       this.say("You have changes that aren't saved. Save them first, or press the link again to leave without them.");
     });
-  }
-
-  // Moves the token out of the address, where the browser's history would keep it.
-  takeClaimLink() {
-    const [, token] = window.location.hash.match(/^#claim=([\w-]+)$/) || [];
-    if (!token) return;
-    this.claimToken = token;
-    history.replaceState(null, "", window.location.pathname);
   }
 
   // Shows a view with the menu above it. tab is the menu entry it belongs to.
@@ -69,8 +55,13 @@ export class AdminPage extends AccountView {
   }
 
   async load(options) {
-    this.overview = await callAccount("/admin");
-    if (this.overview.state !== "ok") return this.showClosed(this.overview);
+    try {
+      this.overview = await callAccount("/admin");
+    } catch (error) {
+      if (error.message !== "Not found.") throw error;
+      return this.showClosed("signed-out");
+    }
+    if (this.overview.state !== "ok") return this.showClosed(this.overview.state);
     const [, name, id] = window.location.hash.match(/^#([a-z-]+)(?:=(\d+))?$/) || [];
     if (name === "trip" && id) return showTrip(this, id, options);
     if (name === "preview" && id) return showPreview(this, id);
@@ -80,47 +71,16 @@ export class AdminPage extends AccountView {
     return this.showRequests(options);
   }
 
-  closedPanel(title, text, action = "") {
+  // Only an admin gets this page at all (worker/admin/access.js), so these are the two ways it can still be closed.
+  showClosed(state) {
+    const noSecondStep = state === "needs-two-steps";
     this.show(html`
       <section class="portal-panel account-form" aria-labelledby="closed-title">
-        <h2 id="closed-title" tabindex="-1">${title}</h2>
-        <p>${text}</p>
-        ${action}
+        <h2 id="closed-title" tabindex="-1">${noSecondStep ? "One more step" : "You're signed out"}</h2>
+        <p>${noSecondStep ? "This page shows other people's details, so a password alone doesn't open it. Set up the authenticator app in your security settings, and then come back." : "Sign in again to go on."}</p>
+        <a class="btn" href="${link(noSecondStep ? "account/security/" : "account/#sign-in")}">${noSecondStep ? "Open security settings" : "Go to sign in"}</a>
       </section>
     `, { focus: false });
-  }
-
-  showClosed({ state, name }) {
-    if (state === "signed-out") {
-      setAccountHint(null);
-      const text = this.claimToken ? "Sign in with the account that asked for the link, and then open the link from the email again." : "This page is for the owner of the site.";
-      return this.closedPanel("Sign in first", text, html`<a class="btn" href="${link("account/#sign-in")}">Go to sign in</a>`);
-    }
-    if (state === "needs-two-steps") {
-      return this.closedPanel("One more step", "This page shows other people's details, so a password alone doesn't open it. Set up the authenticator app in your security settings, and then come back.", html`<a class="btn" href="${link("account/security/")}">Open security settings</a>`);
-    }
-    if (state === "not-owner") {
-      return this.closedPanel("Only the owner can open this page", "You are signed in with another account.", html`<a class="btn" href="${link("account/")}">Your account</a>`);
-    }
-    if (this.claimToken) {
-      this.closedPanel("Become the owner", `This makes the account "${name}" the owner of the site.`, html`<button class="btn" type="button" data-action="claim">Make me the owner</button>`);
-      this.onClick("claim", async () => {
-        const token = this.claimToken;
-        await callAccountVerified("/admin/claim", { token });
-        this.claimToken = null;
-        await this.load();
-      });
-      return;
-    }
-    this.closedPanel(
-      "This site has no owner yet",
-      `If it is yours, we can send a link to the inbox that gets the contact form's messages. Opening that link makes the account "${name}" the owner.`,
-      html`<button class="btn" type="button" data-action="ask">Email the link</button>`
-    );
-    this.onClick("ask", async () => {
-      await callAccountVerified("/admin/claim/ask", {});
-      this.say("The link is on its way to the site's inbox. Open it in this browser within one hour. Look in the spam folder too.");
-    });
   }
 
   requestCard(request, index) {

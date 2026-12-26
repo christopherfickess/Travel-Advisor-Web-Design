@@ -12,12 +12,13 @@
   "workers_dev": false,
   "preview_urls": false,
 
-  // Only /api/* runs code, everything else is a plain file. `npm run build` makes dist/ from public/.
+  // Only /api/* and the admin page run code, everything else is a plain file. `npm run build` makes dist/ from public/.
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     "html_handling": "force-trailing-slash",
     "not_found_handling": "404-page", // dist/404.html
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/admin", "/admin/*"]
   },
 
   // Contact form. The sender's domain must be on in Cloudflare's Email Sending

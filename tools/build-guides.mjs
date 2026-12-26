@@ -290,14 +290,14 @@ await writeFile(
   })
 );
 
-// The owner's page. Anyone can open the page itself. What is on it only goes to the owner (worker/admin/owner.js).
+// The admins' page. The Worker only gives it to them, and "not found" to everyone else (worker/admin/access.js).
 await mkdir(join(root, "admin"), { recursive: true });
 await writeFile(
   join(root, "admin", "index.html"),
   page({
     depth: 1,
     title: `Admin | ${site.name}`,
-    description: "For the owner of the site.",
+    description: "For the people who run the site.",
     themeColor: "#14262E",
     path: "admin/",
     indexed: false,

@@ -44,7 +44,7 @@ export async function messageAdvisor(request, env, body, ctx) {
   if ((await addMessage(env, id, text, false)) && env.CONTACT_TO) {
     later(ctx, emailOwner(env, {
       subject: `New message about "${title}"`,
-      lines: [`${session.user_name} wrote on the trip page:`, text, `Answer it here:\n${new URL(request.url).origin}/admin/#trip=${id}`],
+      lines: [`${session.user_name} wrote on the trip page:`, text, `Sign in to the site, and then answer it here:\n${new URL(request.url).origin}/admin/#trip=${id}`],
     }));
   }
   return json({ messages: await listMessages(env, id) });

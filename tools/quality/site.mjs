@@ -19,7 +19,7 @@ export const SITE = {
 // The check servers only serve files, so they answer the account pages the way the real site does for a signed-out visitor.
 // /api/site.js is what the owner changed on the site: nothing. /api/rates has the rates the pages already have.
 const API_ANSWERS = { 
-  "/api/account/admin": JSON.stringify({ state: "signed-out" }),
+  "/api/account/admin": JSON.stringify({ state: "needs-two-steps" }),
   "/api/account": JSON.stringify({ signedIn: false }),
   "/api/rates": JSON.stringify(BUILT_IN_RATES),
   "/api/site.js": "window.siteChanges = {};",

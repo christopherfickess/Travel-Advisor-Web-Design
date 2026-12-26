@@ -8,7 +8,7 @@ import { after, before, beforeEach, test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { getPlatformProxy } from "wrangler";
 import { newRecoveryCodes } from "../../worker/account/recovery.js";
-import { OWNER_PATHS } from "../../worker/admin/index.js";
+import { PROTECTED_PATHS } from "../../worker/admin/index.js";
 import worker from "../../worker/index.js";
 
 const SITE = "https://travel.example";
@@ -40,8 +40,7 @@ const answer = async (response, status = 200) => {
   assert.equal(response.status, status, JSON.stringify(body));
   return body;
 };
-const tokenIn = (email) => email.text.match(/#claim=([\w-]+)/)[1];
-const makeOwner = () => run("INSERT INTO site_owner (id, user_id, since) VALUES (1, 'owner', 1)");
+const makeAdmin = () => run("INSERT INTO admins (user_id, since) VALUES ('owner', 1)");
 const trip = (more = {}) => ({ title: "A week in Paris", clientName: "Pat", clientEmail: "pat@example.com", travellers: "Two", guide: "paris", startDate: "2027-06-12", plan: { days: [{ place: "Paris", items: [{ time: "09:30", text: "The Louvre" }] }], bookings: [{ what: "Hotel", status: "confirmed", code: "X1" }], checklist: ["Check passports", "Pack"] }, ...more });
 
 // Three accounts without a password, which counts as a passkey-only account: the owner, a client whose address is confirmed, and a stranger.
@@ -68,59 +67,38 @@ beforeEach(async () => {
   clientEmails = [];
 });
 
-test("every owner action is refused for visitors, other accounts, and everyone while there is no owner", async () => {
-  const everyPath = async (who, status) => {
-    for (const name of OWNER_PATHS) {
+test("to anyone but an admin, every admin action and the page itself don't exist", async () => {
+  await makeAdmin();
+  assert.ok(PROTECTED_PATHS.length >= 9);
+  for (const who of ["nobody", "eve"]) {
+    for (const name of ["GET /api/account/admin", ...PROTECTED_PATHS]) {
       const [method, path] = name.split(" ");
-      const response = await (method === "GET" ? get : post)(path.replace("/api/account", ""), method === "GET" ? who : {}, who);
-      assert.equal(response.status, status, `${name} as ${who}`);
+      const response = method === "GET" ? await get(path.replace("/api/account", ""), who) : await post(path.replace("/api/account", ""), {}, who);
+      assert.deepEqual([await answer(response, 404)], [await answer(await get("/nothing-here", who), 404)], `${name} as ${who}`);
     }
-  };
-  assert.ok(OWNER_PATHS.length >= 9);
-  await everyPath("nobody", 401);
-  await everyPath("eve", 403);
-  await makeOwner();
-  await everyPath("nobody", 401);
-  await everyPath("eve", 403);
-  await contact({});
-  assert.deepEqual(await answer(await get("/admin", "eve")), { state: "not-owner" });
-  assert.deepEqual(await answer(await get("/admin", "nobody")), { state: "signed-out" });
+  }
+  assert.ok(!("admin" in (await answer(await get("", "eve")))));
+  assert.equal((await answer(await get("", "owner"))).admin, true);
 });
 
-test("only the account that asked can use the emailed link, once, and only while there is no owner", async () => {
-  await answer(await post("/admin/claim/ask", {}, "eve"));
-  assert.equal(ownerEmails[0].to, "inbox@example.com");
-  const evesToken = tokenIn(ownerEmails[0]);
-  assert.ok(!JSON.stringify(await (await post("/admin/claim/ask", {}, "eve")).json()).includes(evesToken));
-  await answer(await post("/admin/claim", { token: evesToken }, "owner"), 400); // the owner clicks a stranger's link
-  await answer(await post("/admin/claim", { token: "guess" }, "eve"), 400);
-  await answer(await post("/admin/claim", {}, "eve"), 400);
-  assert.equal((await answer(await get("/admin", "owner"))).state, "no-owner");
-
-  await answer(await post("/admin/claim/ask", {}, "owner"));
-  const token = tokenIn(ownerEmails.at(-1));
-  await run("UPDATE owner_claims SET expires_at = 1 WHERE user_id = 'owner'");
-  await answer(await post("/admin/claim", { token }, "owner"), 400);
-  await answer(await post("/admin/claim/ask", {}, "owner"));
-  await answer(await post("/admin/claim", { token: tokenIn(ownerEmails.at(-1)) }, "owner"));
-  assert.equal((await answer(await get("/admin", "owner"))).state, "ok");
-  assert.equal((await answer(await get("", "owner"))).owner, true);
-  assert.equal((await answer(await get("", "eve"))).owner, false);
-
-  const latest = tokenIn(ownerEmails[1]);
-  await answer(await post("/admin/claim", { token: latest }, "eve"), 400);
-  await answer(await post("/admin/claim/ask", {}, "eve"), 403);
-  await assert.rejects(run("INSERT INTO site_owner (id, user_id, since) VALUES (2, 'eve', 1)"), "the database can't hold a second owner");
+test("the page goes to admins only, isn't kept by the browser, and stays shut when the database is down", async (context) => {
+  await makeAdmin();
+  env.ASSETS = { fetch: async (request) => new URL(request.url).pathname === "/admin/" ? new Response("the page") : new Response("missing", { status: 404 }) };
+  const page = (who, path = "/admin/") => worker.fetch(new Request(`${SITE}${path}`, { headers: as(who) }), env);
+  for (const path of ["/admin", "/admin/", "/admin/index.html"]) {
+    for (const who of ["nobody", "eve"]) assert.equal((await page(who, path)).status, 404);
+  }
+  const shown = await page("owner");
+  assert.deepEqual([shown.status, await shown.text(), shown.headers.get("cache-control")], [200, "the page", "private, no-store"]);
+  await run("DELETE FROM admins");
+  assert.equal((await page("owner")).status, 404, "a removed admin is out at once");
+  context.mock.method(console, "error", () => {});
+  env.DB = { prepare: () => { throw new Error("D1_ERROR"); } };
+  assert.equal((await page("owner")).status, 404);
 });
 
-test("asking for the link and using it need a recent sign-in", async () => {
-  await run("UPDATE sessions SET verified_at = verified_at - 3600");
-  await answer(await post("/admin/claim/ask", {}, "owner"), 403);
-  await answer(await post("/admin/claim", { token: "x" }, "owner"), 403);
-});
-
-test("an owner with a password needs the authenticator app too", async () => {
-  await makeOwner();
+test("an admin with a password needs the authenticator app too", async () => {
+  await makeAdmin();
   await run("INSERT INTO passwords (user_id, hash, changed_at) VALUES ('owner', 'x', 1)");
   assert.deepEqual(await answer(await get("/admin", "owner")), { state: "needs-two-steps" });
   await answer(await post("/admin/trips/create", trip(), "owner"), 403);
@@ -129,7 +107,7 @@ test("an owner with a password needs the authenticator app too", async () => {
 });
 
 test("requests are kept in full for the owner, can be closed and deleted, and go after a year", async () => {
-  await makeOwner();
+  await makeAdmin();
   assert.equal((await contact({})).status, 200);
   assert.equal((await contact({ destination: "Rome" }, "pat")).status, 200);
   let { requests } = await answer(await get("/admin", "owner"));
@@ -151,7 +129,7 @@ test("a contact form request still goes out when it can't be kept", async (conte
 });
 
 test("a client sees a trip only once it is shared, and only with a confirmed address", async () => {
-  await makeOwner();
+  await makeAdmin();
   const { id } = await answer(await post("/admin/trips/create", trip(), "owner"));
   assert.deepEqual((await answer(await get("", "pat"))).plannedTrips, []);
   await answer(await get(`/planned?id=${id}`, "pat"), 404);
@@ -175,7 +153,7 @@ test("a client sees a trip only once it is shared, and only with a confirmed add
 });
 
 test("a trip from a signed-in request belongs to that account until the address is changed", async () => {
-  await makeOwner();
+  await makeAdmin();
   await contact({ email: "eve@elsewhere.example" }, "eve");
   const [{ id: request }] = (await answer(await get("/admin", "owner"))).requests;
   const { id } = await answer(await post("/admin/trips/create", trip({ request, clientEmail: "eve@elsewhere.example" }), "owner"));
@@ -189,7 +167,7 @@ test("a trip from a signed-in request belongs to that account until the address 
 });
 
 test("clients tick tasks and write, and both sides get one email for several messages", async () => {
-  await makeOwner();
+  await makeAdmin();
   const { id } = await answer(await post("/admin/trips/create", trip(), "owner"));
   await answer(await post("/admin/trips/share", { id, shared: true }, "owner"));
   await answer(await post("/planned/tick", { id, task: "Pack", done: true }, "pat"));
@@ -212,7 +190,7 @@ test("clients tick tasks and write, and both sides get one email for several mes
 });
 
 test("trip news isn't held back by the cap on emails from one network", async () => {
-  await makeOwner();
+  await makeAdmin();
   for (let i = 0; i < 12; i++) {
     const clientEmail = `client${i}@example.com`;
     await run("INSERT INTO users (id, name, created_at) VALUES (?1, ?1, 1)", `client${i}`);
@@ -225,7 +203,7 @@ test("trip news isn't held back by the cap on emails from one network", async ()
 });
 
 test("an old copy of a trip or of the settings can't overwrite a newer one", async () => {
-  await makeOwner();
+  await makeAdmin();
   const { id } = await answer(await post("/admin/trips/create", trip(), "owner"));
   await answer(await post("/admin/trips/update", { ...trip({ title: "New" }), id, version: 1 }, "owner"));
   await answer(await post("/admin/trips/update", { ...trip({ title: "Old" }), id, version: 1 }, "owner"), 409);
@@ -236,14 +214,14 @@ test("an old copy of a trip or of the settings can't overwrite a newer one", asy
 });
 
 test("a trip that can't be right is refused", async () => {
-  await makeOwner();
+  await makeAdmin();
   for (const wrong of [{ title: " " }, { clientEmail: "pat" }, { startDate: "2027-02-30" }, { guide: "../x" }, { plan: { bookings: [{ what: "" }] } }, { plan: { days: Array(61).fill({}) } }]) {
     await answer(await post("/admin/trips/create", trip(wrong), "owner"), 400);
   }
 });
 
 test("visitors get the settings, only the known ones are kept, and closing stops the contact form", async (context) => {
-  await makeOwner();
+  await makeAdmin();
   const site = async () => {
     const response = await worker.fetch(new Request(`${SITE}/api/site.js`), env);
     const page = { window: {}, document: { documentElement: { dataset: {} } }, setTimeout: () => {} };
@@ -269,7 +247,7 @@ test("visitors get the settings, only the known ones are kept, and closing stops
 });
 
 test("a client's download has their trips and requests, and deleting the account deletes them", async () => {
-  await makeOwner();
+  await makeAdmin();
   await contact({}, "pat");
   const { id } = await answer(await post("/admin/trips/create", trip(), "owner"));
   await answer(await post("/admin/trips/share", { id, shared: true }, "owner"));

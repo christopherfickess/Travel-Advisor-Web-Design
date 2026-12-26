@@ -1,9 +1,9 @@
-// The admin page from start to finish in a real browser: becoming the owner, planning a trip from
+// The admin page from start to finish in a real browser: adding an admin, planning a trip from
 // a request, the client's side of it, and the site settings. Runs against the real Worker and a
 // throwaway local database, and nothing leaves this machine. SHOTS=folder saves screenshots.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -31,7 +31,7 @@ process.on("exit", () => { server.kill(); rmSync(folder, { recursive: true, forc
 // wrangler dev writes the emails to the site's inbox to files, and says where.
 let log = "";
 for (const stream of [server.stdout, server.stderr]) stream.on("data", (part) => (log += part));
-const ownerEmail = (text) => until(`an email with "${text}"`, () => [...log.matchAll(/(\/\S+\.txt)/g)].map(([path]) => { try { return readFileSync(path, "utf8"); } catch { return ""; } }).find((email) => email.includes(text)));
+const inboxEmail = (text) => until(`an email with "${text}"`, () => [...log.matchAll(/(\/\S+\.txt)/g)].map(([path]) => { try { return readFileSync(path, "utf8"); } catch { return ""; } }).find((email) => email.includes(text)));
 await until("wrangler dev", async () => { try { return (await fetch(`${BASE}/api/account`)).ok; } catch { return false; } });
 
 const ok = (message) => console.log("ok " + message);
@@ -87,25 +87,34 @@ async function accessible(page) {
 try {
   const [gwen, pat] = await Promise.all([person("Gwen"), person("Pat")]);
   {
-    // Pat, a client, finds the page and asks for the link too.
-    await pat.page.goto(`${BASE}/admin/`);
-    await pat.heading("no owner yet");
-    await gwen.page.goto(`${BASE}/admin/`);
-    await gwen.page.click("[data-action=ask]");
-    await gwen.status("on its way");
-    const link = (await ownerEmail('"Gwen"')).match(/http\S+#claim=[\w-]+/)[0];
-    // Pat gets hold of the link, but didn't ask for it.
-    await pat.page.goto(link);
-    await pat.page.click("[data-action=claim]");
-    await pat.status("asked for by another account");
-    await gwen.page.goto("about:blank");
-    await gwen.page.goto(link);
-    await gwen.page.click("[data-action=claim]");
+    // To everyone, the page is one that doesn't exist, whether or not they are signed in.
+    const look = async ({ request }, path) => { const response = await request.get(BASE + path, { maxRedirects: 0 }); return [response.status(), await response.text(), response.headers()["content-security-policy"]]; };
+    const missing = await look(pat.page.context(), "/nothing-here/");
+    assert.equal(missing[0], 404);
+    assert.ok(missing[2]);
+    const stranger = await browser.newContext();
+    for (const context of [stranger, pat.page.context(), gwen.page.context()]) for (const path of ["/admin", "/admin/", "/admin/index.html"]) assert.deepEqual(await look(context, path), missing, path);
+    await stranger.close();
+    // The workflow adds admins by username, however it is capitalised.
+    const admins = (action, username) => {
+      writeFileSync(join(folder, "event.json"), JSON.stringify({ inputs: { action, username } }));
+      return spawnSync(process.execPath, ["tools/admins.mjs", "--local", "--persist-to", folder], { encoding: "utf8", env: { ...process.env, GITHUB_EVENT_PATH: join(folder, "event.json") } });
+    };
+    for (const wrong of ["nobody-here", "x' OR '1'='1", ""]) assert.equal(admins("add", wrong).status, 1, wrong);
+    for (const [action, count] of [["add", 1], ["remove", 0], ["add", 1]]) {
+      const { status, stdout, stderr } = admins(action, " gwen ");
+      assert.equal(status, 0, stdout + stderr);
+      assert.match(stdout, new RegExp(`Admins now: ${count}`));
+      assert.ok(!/gwen/i.test(stdout.replace(/::add-mask::.*/g, "") + stderr), "the log doesn't name the admin");
+    }
+    await gwen.page.goto(`${BASE}/account/`);
+    await gwen.page.click("text=Admin page");
     await gwen.heading("Trip requests");
-    assert.equal(new URL(gwen.page.url()).hash, "");
-    await pat.page.goto(`${BASE}/admin/`);
-    await pat.heading("Only the owner can open this page");
-    ok("the emailed link makes one account the owner, and nobody else gets in");
+    await pat.page.goto(`${BASE}/account/`);
+    await pat.heading("Hello, Pat");
+    assert.equal(await pat.page.locator("text=Admin page").count(), 0);
+    assert.equal((await look(pat.page.context(), "/admin/"))[0], 404);
+    ok("only an account added from the repository gets the admin page, and nobody else can see there is one");
   }
   {
     const { page } = pat;
@@ -190,7 +199,7 @@ try {
     await page.fill("[data-form=message] [name=text]", "Looks great. Could day two start later?");
     await page.click("[data-form=message] [type=submit]");
     await status("Message sent");
-    assert.match(await ownerEmail("Could day two start later?"), new RegExp(`/admin/#trip=${tripId}`));
+    assert.match(await inboxEmail("Could day two start later?"), new RegExp(`/admin/#trip=${tripId}`));
     await page.reload();
     await page.locator("[data-todo-count]", { hasText: "1 of 2 done" }).waitFor();
     await accessible(page);

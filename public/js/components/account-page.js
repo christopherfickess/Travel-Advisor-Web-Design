@@ -262,7 +262,7 @@ export class AccountPage extends AccountView {
     this.onClick("back", async () => this.showSignIn());
   }
 
-  // Trips the site's owner planned for this account. Most accounts have none, so nothing shows then.
+  // Trips an admin planned for this account. Most accounts have none, so nothing shows then.
   plannedTrips(trips) {
     if (!trips.length) return "";
     return html`
@@ -414,7 +414,7 @@ export class AccountPage extends AccountView {
         </div>
         <p class="account-hint">Only you see your photo.</p>
         <div class="account-actions account-main-actions">
-          ${account.owner ? html`<a class="btn btn-small" href="${link("admin/")}">Admin page</a>` : ""}
+          ${account.admin ? html`<a class="btn btn-small" href="${link("admin/")}">Admin page</a>` : ""}
           <a class="btn btn-small" href="${link("account/security/")}">Security settings</a>
           <button class="btn btn-small btn-ghost" type="button" data-action="sign-out">Sign out</button>
         </div>
