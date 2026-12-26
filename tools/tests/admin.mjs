@@ -230,7 +230,7 @@ try {
     // Saving without a change stores nothing, so the standard wording can still be updated in the code.
     await page.click("[data-form=settings] > [type=submit]");
     await status("Settings saved");
-    assert.deepEqual(await (await fetch(`${BASE}/api/site`)).json(), {});
+    assert.match(await (await fetch(`${BASE}/api/site.js`)).text(), /\(\{\}\);/);
     await page.fill("[name=headline]", "Small trips, <i>planned well</i>.");
     await page.fill("[name=notice]", "Closed January 1 to 5.");
     await page.fill("[name=longTripFee]", "450");
@@ -242,8 +242,16 @@ try {
     await page.click("[data-form=settings] > [type=submit]");
     await status("Settings saved");
 
+    // The old headline must never be on screen, not even while the scripts are still loading.
     const visitor = await browser.newPage();
-    await visitor.goto(BASE);
+    const headline = () => visitor.$eval(".hero h1", (h1) => ({ text: h1.textContent, visible: getComputedStyle(h1).visibility === "visible" }));
+    let carryOn;
+    await visitor.route("**/js/main.js", async (route) => { await new Promise((r) => (carryOn = r)); await route.continue(); });
+    await visitor.goto(BASE, { waitUntil: "commit" });
+    await visitor.waitForSelector(".hero h1", { state: "attached" });
+    assert.deepEqual(await headline(), { text: "Trips planned by a person who has been there.", visible: false });
+    await until("the page's script", () => carryOn);
+    carryOn();
     await visitor.locator(".site-notice", { hasText: "Closed January 1 to 5." }).waitFor();
     assert.equal(await visitor.textContent(".hero h1"), "Small trips, <i>planned well</i>.");
     assert.match(await visitor.textContent("#fees"), /Example prices[\s\S]*For example, \$150 for up to a week and \$450/);
@@ -252,6 +260,7 @@ try {
     assert.equal(await visitor.locator("gta-faq a").count(), 1, "the unchanged question keeps its link");
     assert.equal(await visitor.locator("#destinations a[href='/destinations/london/']").count(), 0);
     assert.match(await visitor.textContent(".proof-strip"), /10destination guides/);
+    await visitor.unroute("**/js/main.js");
     await visitor.goto(`${BASE}/destinations/paris/`);
     await visitor.locator(".site-notice").waitFor();
     assert.equal(await visitor.locator("a[href='/destinations/london/']").count(), 0);

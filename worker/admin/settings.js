@@ -11,14 +11,32 @@ export async function readSettings(env) {
   return { settings: saved ? JSON.parse(saved.value) : {}, version: saved?.version ?? 0 };
 }
 
-// GET /api/site, for every visitor. If it fails, pages show their standard wording.
+// Runs in the visitor's browser before the page is drawn. It hides the parts that
+// changed (see data-changing in the CSS) until site-settings.js has drawn them
+// again. After three seconds they show anyway, in case that script never runs.
+const INTRODUCE = `(changes) => {
+  window.siteChanges = changes;
+  if (!Object.keys(changes).length) return;
+  const { dataset } = document.documentElement;
+  dataset.changing = Object.keys(changes).join(" ");
+  setTimeout(() => delete dataset.changing, 3000);
+}`;
+const asScript = (changes, cacheControl) =>
+  new Response(`(${INTRODUCE})(${JSON.stringify(changes)});\n`, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": cacheControl, "x-content-type-options": "nosniff" } });
+
+// GET /api/site.js, in the head of every public page. The page waits for it, so a
+// slow or broken database gives up quickly and leaves the standard wording.
 export async function publicSettings(request, env) {
+  let timer;
+  const giveUp = new Promise((_, reject) => (timer = setTimeout(() => reject(new Error("the database took too long")), 1000)));
   try {
-    const { settings } = await readSettings(env);
-    return Response.json(settings, { headers: { "cache-control": "public, max-age=300", "x-content-type-options": "nosniff" } });
+    const { settings } = await Promise.race([readSettings(env), giveUp]);
+    return asScript(settings, "public, max-age=300");
   } catch (error) {
     console.error("The site settings could not be read:", error.message);
-    return Response.json({}, { headers: { "cache-control": "no-store" } });
+    return asScript({}, "no-store");
+  } finally {
+    clearTimeout(timer);
   }
 }
 

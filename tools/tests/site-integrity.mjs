@@ -1,10 +1,10 @@
 // Internal links, anchors, sitemap, canonical URLs, robots.txt, unique titles and page images, for every page
-// in the published folder (public/). Needs no browser and no network.
+// in the published folder (dist/). Needs no browser and no network.
 import { readFileSync, existsSync, statSync } from "node:fs";
 import { join, resolve, posix } from "node:path";
-import { allPages } from "../quality/site.mjs";
+import { allPages, SITE } from "../quality/site.mjs";
 
-const ROOT = resolve(process.env.SITE_ROOT || "public");
+const ROOT = resolve(process.env.SITE_ROOT || "dist");
 if (!existsSync(join(ROOT, "index.html"))) { console.error(`${ROOT} has no index.html, so there is no site to check.`); process.exit(2); }
 const problems = [];
 const add = (page, msg) => problems.push(`${page}: ${msg}`);
@@ -35,6 +35,7 @@ for (const page of pages) {
     const v = raw.trim();
     if (!v || /^(mailto:|tel:|sms:|data:|blob:|javascript:|https?:|\/\/)/i.test(v)) continue;
     if (tag.toLowerCase() === "link" && /rel=["']?(preconnect|dns-prefetch)/i.test(raw)) continue;
+    if (v === "/api/site.js") continue; // answered by the Worker
     linkCount++;
     const [pathPart, hash] = v.split("#");
     const [noQuery] = pathPart.split("?");
@@ -44,7 +45,7 @@ for (const page of pages) {
     if (!file) { add(page, `<${tag}> points to ${v}, which does not exist in the built site`); continue; }
     if (hash && /<a$/i.test("<" + tag) && file.endsWith("index.html")) {
       const tp = target.endsWith("/") ? target : target + "/";
-      if (pages.includes(tp) && !idsOf(tp).has(decodeURIComponent(hash))) add(page, `link ${v} has no element with id "${hash}" on ${tp}`);
+      if (pages.includes(tp) && !SITE.scriptAnchors.includes(`${tp}#${hash}`) && !idsOf(tp).has(decodeURIComponent(hash))) add(page, `link ${v} has no element with id "${hash}" on ${tp}`);
     }
   }
 }

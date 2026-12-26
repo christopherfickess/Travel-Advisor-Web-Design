@@ -3,8 +3,9 @@ import { listPlannedTrips } from "../admin/client.js";
 import { ADMIN_ROUTES } from "../admin/index.js";
 import { isOwner } from "../admin/owner.js";
 import { authenticatorIsOn, checkAuthenticator } from "./authenticator.js";
+import { botCheckKey, requirePerson } from "./bot-check.js";
 import { emailIsOn, findResetLink, later, sendAlert, sendPin, sendReset } from "./emails.js";
-import { ApiError, FieldError, json, readJson } from "./http.js";
+import { ApiError, FieldError, json, networkOf, readJson } from "./http.js";
 import { acceptNewPasskey, acceptPasskey, askForNewPasskey, askForPasskey, clearChallenge, countCodeTry, finishCode, newUserId, waitForCode } from "./passkeys.js";
 import { acceptPassword, checkUsername, createUser, findUser, newPassword, refuseTakenUsername, replacePassword } from "./passwords.js";
 import { removePhoto, savePhoto, showPhoto } from "./photo.js";
@@ -16,7 +17,7 @@ import { endSession, findSession, recogniseDevice, requireFreshSession, startSes
 
 async function overview(request, env) {
   const session = await findSession(request, env);
-  if (!session) return json({ signedIn: false });
+  if (!session) return json({ signedIn: false, botCheck: botCheckKey(env) });
   const counts = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM passkeys WHERE user_id = ?1) AS passkeys, (SELECT COUNT(*) FROM recovery_codes WHERE user_id = ?1 AND used_at IS NULL) AS codes, (SELECT version FROM photos WHERE user_id = ?1) AS photo, EXISTS (SELECT 1 FROM passwords WHERE user_id = ?1) AS password")
     .bind(session.user_id)
     .first();
@@ -27,6 +28,7 @@ async function signUpOptions(request, env, body) {
   const name = checkUsername(body.username);
   checkProfile(body); // So a mistake shows before the device makes a passkey.
   await refuseTakenUsername(env, name);
+  await requirePerson(request, env, body.botToken);
   const { options, cookie } = await askForNewPasskey(request, env, "sign-up", { id: newUserId(), name });
   return json(options, { cookies: [cookie] });
 }
@@ -57,6 +59,7 @@ async function signUpWithPassword(request, env, body, ctx) {
   const user = { id: newUserId(), name: checkUsername(body.username) };
   const profile = checkProfile(body);
   await refuseTakenUsername(env, user.name);
+  await requirePerson(request, env, body.botToken);
   const savePassword = await newPassword(env, user, body.password);
   const { codes, inserts } = await newRecoveryCodes(env, user.id);
   await createUser(env, user, [savePassword, newProfile(env, user.id, profile), ...inserts]);
@@ -73,7 +76,7 @@ async function signIn(request, env, body, ctx) {
 }
 
 async function signInWithPassword(request, env, body, ctx) {
-  return finishSignIn(request, env, ctx, await acceptPassword(env, body.username, body.password));
+  return finishSignIn(request, env, ctx, await acceptPassword(request, env, body.username, body.password));
 }
 
 // The passkey or password was right. An authenticator app, if there is one, still has to agree.
@@ -193,7 +196,7 @@ export async function handleAccount(request, env, ctx) {
 
     // Browsers always send Origin on a POST, so this refuses requests made by other sites.
     if (request.headers.get("origin") !== origin) throw new ApiError(403, "Not allowed.");
-    const { success: withinLimit } = await env.ACCOUNT_RATE_LIMIT.limit({ key: request.headers.get("cf-connecting-ip") || "unknown" });
+    const { success: withinLimit } = await env.ACCOUNT_RATE_LIMIT.limit({ key: networkOf(request) });
     if (!withinLimit) throw new ApiError(429, "Too many tries. Wait a minute and try again.");
     return await (upload ? upload(request, env) : route(request, env, await readJson(request), ctx));
   } catch (error) {

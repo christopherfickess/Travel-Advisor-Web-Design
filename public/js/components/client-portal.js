@@ -61,7 +61,7 @@ export function tripPortal(trip, { send = "Send" } = {}) {
         ${trip.checklist.length
           ? html`<section class="portal-panel portal-todo" aria-labelledby="portal-todo-title">
               <h2 id="portal-todo-title">Before you go</h2>
-              <p class="portal-count" role="status" data-todo-count></p>
+              <p class="portal-count" role="status" data-todo-count>${trip.checklist.filter((task) => task.done).length} of ${trip.checklist.length} done</p>
               <ul class="todo-list">
                 ${trip.checklist.map((task) => html`<li><label><input type="checkbox"${task.done ? html` checked` : ""} /><span>${task.text}</span></label></li>`)}
               </ul>

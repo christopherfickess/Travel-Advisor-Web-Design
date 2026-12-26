@@ -5,6 +5,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
+import { runInNewContext } from "node:vm";
 import { getPlatformProxy } from "wrangler";
 import { newRecoveryCodes } from "../../worker/account/recovery.js";
 import { OWNER_PATHS } from "../../worker/admin/index.js";
@@ -210,6 +211,19 @@ test("clients tick tasks and write, and both sides get one email for several mes
   assert.deepEqual(clientEmails.map(({ subject }) => subject), ["Your advisor sent you a message"]);
 });
 
+test("trip news isn't held back by the cap on emails from one network", async () => {
+  await makeOwner();
+  for (let i = 0; i < 12; i++) {
+    const clientEmail = `client${i}@example.com`;
+    await run("INSERT INTO users (id, name, created_at) VALUES (?1, ?1, 1)", `client${i}`);
+    await run("INSERT INTO profiles (user_id, email, confirmed_at) VALUES (?, ?, 1)", `client${i}`, clientEmail);
+    const { id } = await answer(await post("/admin/trips/create", trip({ clientEmail }), "owner"));
+    await answer(await post("/admin/trips/share", { id, shared: true }, "owner"));
+  }
+  await settle();
+  assert.equal(clientEmails.length, 12);
+});
+
 test("an old copy of a trip or of the settings can't overwrite a newer one", async () => {
   await makeOwner();
   const { id } = await answer(await post("/admin/trips/create", trip(), "owner"));
@@ -228,15 +242,27 @@ test("a trip that can't be right is refused", async () => {
   }
 });
 
-test("visitors get the settings, only the known ones are kept, and closing stops the contact form", async () => {
+test("visitors get the settings, only the known ones are kept, and closing stops the contact form", async (context) => {
   await makeOwner();
-  const site = async () => (await worker.fetch(new Request(`${SITE}/api/site`), env)).json();
+  const site = async () => {
+    const response = await worker.fetch(new Request(`${SITE}/api/site.js`), env);
+    const page = { window: {}, document: { documentElement: { dataset: {} } }, setTimeout: () => {} };
+    runInNewContext(await response.text(), page);
+    assert.equal(page.document.documentElement.dataset.changing, Object.keys(page.window.siteChanges).join(" ") || undefined);
+    return JSON.parse(JSON.stringify(page.window.siteChanges));
+  };
   assert.deepEqual(await site(), {});
   const settings = { headline: "  Go  places ", aboutText: "One\n\nTwo", longTripFee: 400, hiddenGuides: ["paris", "paris"], faq: [{ q: "Q", a: "A", link: "x" }], feesNote: "Real prices", bookingClosed: true };
   await answer(await post("/admin/settings", { version: 0, settings }, "owner"));
   assert.deepEqual(await site(), { headline: "Go places", aboutText: "One\n\nTwo", longTripFee: 400, hiddenGuides: ["paris"], faq: [{ q: "Q", a: "A" }], bookingClosed: true });
   assert.equal((await contact({})).status, 409);
   assert.equal(ownerEmails.length, 0);
+  // A database that never answers must not hold up the page.
+  const { DB } = env;
+  env.DB = { prepare: () => ({ first: () => new Promise(() => {}) }) };
+  context.mock.method(console, "error", () => {});
+  assert.deepEqual(await site(), {});
+  env.DB = DB;
   for (const wrong of [{ shortTripFee: -1 }, { shortTripFee: 1.5 }, { hiddenGuides: ["<b>"] }, { faq: [{ q: "", a: "A" }] }, { headline: "x".repeat(101) }]) {
     await answer(await post("/admin/settings", { version: 1, settings: wrong }, "owner"), 400);
   }

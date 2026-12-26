@@ -1,6 +1,6 @@
 import { Component, html, link, resolve } from "../core.js";
 import { Photo } from "../lib/photo.js";
-import { localCost } from "../lib/currency.js";
+import { localCost, newerRates } from "../lib/currency.js";
 import { guideIntro, planHref } from "./guide-intro.js";
 
 // <gta-guide data-from="destinations.london" data-slug="london">
@@ -50,7 +50,7 @@ export class GuidePage extends Component {
               <h2 id="cost-title">What it costs</h2>
               <p class="cost-line"><strong>${local ? local.amount : `$${place.budget.dollars}`}</strong> a day per person${local ? ` in ${local.name}` : ""}</p>
               ${local ? html`<p class="cost-dollars">About $${place.budget.dollars} in US dollars</p>` : ""}
-              <p class="guide-checked">The average past travellers report spending in ${place.name}, covering a hotel, food, local transport, and activities. It leaves out flights. The figure comes from Budget Your Trip, which does not date it, so use it as a starting point.${local ? ` ${local.rateNote}` : ""}</p>
+              <p class="guide-checked">The average past travellers report spending in ${place.name}, covering a hotel, food, local transport, and activities. It leaves out flights. The figure comes from Budget Your Trip, which does not date it, so use it as a starting point.${local ? html` <span class="cost-rate">${local.rateNote}</span>` : ""}</p>
             </section>`
           : ""}
 
@@ -161,5 +161,15 @@ export class GuidePage extends Component {
     Photo.applyPositions(this);
     this.style.setProperty("--city", place.accent);
     this.style.setProperty("--city-ink", place.accentInk);
+    if (place.budget) this.useNewerRates(place.budget);
+  }
+
+  // The page shows the built-in rates at once, and today's when they arrive.
+  async useNewerRates({ dollars, currency }) {
+    const rates = await newerRates(currency);
+    if (!rates) return;
+    const { amount, rateNote } = localCost(dollars, currency, rates);
+    this.querySelector(".cost-line strong").textContent = amount;
+    this.querySelector(".cost-rate").textContent = rateNote;
   }
 }

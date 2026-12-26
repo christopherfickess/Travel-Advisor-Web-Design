@@ -63,6 +63,15 @@ export function readCookie(request, name) {
   return "";
 }
 
+// The visitor's network. One home or phone has a whole IPv6 block of addresses, so only its first half counts.
+export function networkOf(request) {
+  const address = request.headers.get("cf-connecting-ip") || "unknown";
+  if (!address.includes(":")) return address;
+  const [start, end] = address.split("::").map((part) => part.split(":").filter(Boolean));
+  const groups = end ? [...start, ...Array(Math.max(0, 8 - start.length - end.length)).fill("0"), ...end] : start;
+  return groups.slice(0, 4).join(":");
+}
+
 // The __Host- names make browsers insist on HTTPS and on this exact address.
 // HttpOnly keeps the value away from scripts.
 export const makeCookie = (name, value, maxAge) => `${name}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;

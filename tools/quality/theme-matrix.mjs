@@ -1,5 +1,5 @@
 // Accessibility (axe, WCAG 2 A/AA, including colour contrast) in the browser's light and dark mode,
-// on the front page and one guide. Serves public/ with the real security headers.
+// on the front page and one guide. Serves dist/ with the real security headers.
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright-core";

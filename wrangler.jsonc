@@ -12,10 +12,11 @@
   "workers_dev": false,
   "preview_urls": false,
 
-  // Only /api/* runs code, everything else is a plain file.
+  // Only /api/* runs code, everything else is a plain file. `npm run build` makes dist/ from public/.
   "assets": {
-    "directory": "./public",
+    "directory": "./dist",
     "html_handling": "force-trailing-slash",
+    "not_found_handling": "404-page", // dist/404.html
     "run_worker_first": ["/api/*"]
   },
 
@@ -27,7 +28,10 @@
     // Account emails go through Resend, because Cloudflare's free plan can't email customers.
     // The domain has to be verified there.
     "ACCOUNT_FROM": "account@travel.starlight-dogfood.me",
-    "RESEND_URL": "https://api.resend.com/emails"
+    "RESEND_URL": "https://api.resend.com/emails",
+    // Daily exchange rates for the guides (worker/rates.js). Free, and needs no key.
+    "RATES_URL": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml",
+    "TURNSTILE_URL": "https://challenges.cloudflare.com/turnstile/v0/siteverify"
   },
   // At most 5 messages and 30 account requests a minute from one visitor. The ids are unique in the Cloudflare account.
   "ratelimits": [
@@ -47,5 +51,6 @@
 
   // CONTACT_TO, the inbox that receives the messages, is a secret. It comes from
   // GitHub (see .github/workflows/deploy.yml), never from this file. So does
-  // RESEND_API_KEY, which turns on the account emails.
+  // RESEND_API_KEY, which turns on the account emails. TURNSTILE_SITE_KEY and TURNSTILE_SECRET, for the
+  // bot check, come from tools/setup-cloudflare.mjs.
 }

@@ -40,10 +40,10 @@ domain, registers your inbox, and deploys. The deploy creates the web address wi
 certificate. Setup only adds what is missing, so it is safe to run again.
 
 1. **Create a Cloudflare API token.** Open [this link](https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_routes%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22account_settings%22%2C%22type%22%3A%22read%22%7D%5D&accountId=%2A&zoneId=all&name=Travel%20Advisor%20deploy),
-   which fills in the first five permissions, and add the last three yourself.
+   which fills in the first five permissions, and add the last four yourself.
    Under Zone Resources, choose only `starlight-dogfood.me`. If you saved the
    token you made for the portfolio's pipeline, you can use that one instead:
-   it needs D1 added, and has the rest.
+   it needs D1 and Turnstile added, and has the rest.
 
    | Scope | Permission | Access | Why |
    | --- | --- | --- | --- |
@@ -55,6 +55,7 @@ certificate. Setup only adds what is missing, so it is safe to run again.
    | Account | **Email Sending** | Edit | Turn on the contact form's sender |
    | Account | **Email Routing Addresses** | Edit | Register your inbox |
    | Account | **D1** | Edit | Create and update the accounts database |
+   | Account | **Turnstile** | Edit | Create the bot check for sign-up (optional) |
 
    To add a permission to a token you already have, open
    [API Tokens](https://dash.cloudflare.com/profile/api-tokens), choose **...** >
@@ -105,7 +106,8 @@ commit the result. The domain has to be in the same Cloudflare account.
 ## Structure
 
 ```
-public/                       everything that is published
+dist/                         what is published: public/ with the content written into each page (built, not in git)
+public/                       the site's source
   index.html                  home: hero, how it works, destinations, contact form
   destinations/               all destinations, and one guide each (generated)
   field-notes/, packing/      notes and travel essentials         (generated)
@@ -113,8 +115,9 @@ public/                       everything that is published
   account/                    customer accounts and their trips   (generated)
   admin/                      the owner's page                    (generated)
   privacy/                    what is collected, and why          (generated)
+  404.html                    shown for a wrong address           (generated)
   sitemap.xml, robots.txt     for search engines                  (generated)
-  _headers                    security headers
+  _headers                    security headers, and how long browsers keep photos and fonts
   css/style.css               tokens, layout, components, responsive rules
   js/backdrops.js             the photos behind headers and bands
   js/data.js                  site settings and home page content
@@ -124,11 +127,12 @@ public/                       everything that is published
   js/notes.js                 field notes
   js/testimonials.js          empty until there are real quotes; never invent them
   js/core.js                  Component base class, html`` escaping, link()
-  js/lib/                     passkeys, account calls, Seasons, Photo, Slideshow, Lightbox and currency rates
+  js/lib/                     passkeys, account calls, Seasons, Photo, Slideshow, Lightbox and currency conversion
   js/components/              one class per UI piece
   js/main.js                  loads the content and registers the components
   fonts/, img/                self-hosted fonts (OFL) and images
 worker/contact.js             server code: emails the contact form
+worker/rates.js               server code: daily exchange rates
 worker/account/               server code: customer accounts
 worker/admin/                 server code: requests, planned trips and site settings
 migrations/                   the accounts database, one file per change
@@ -140,6 +144,7 @@ tools/
   build-guides.mjs            writes the generated pages from the data
   build-seo.mjs               writes sitemap.xml and robots.txt
   copy-vendor.mjs             copies the HEIC converter into public/js/vendor/
+  prerender.mjs               makes dist/ from public/
   photos/refine-photos.py     prepares new photos
   quality/, tests/            the checks
 ```
@@ -263,6 +268,11 @@ shows a person icon, or a profile photo once somebody adds one.
   one account can confirm it. PINs and links are stored as hashes. A PIN allows five tries in 30 minutes. Resend's free plan sends
   100 emails a day, so resets and alerts have a share that sign-ups can't use up.
   Without the `RESEND_API_KEY` secret no emails are sent and the rest keeps working.
+- **Bots.** Signing up needs Cloudflare Turnstile (`worker/account/bot-check.js`), which
+  is free and mostly invisible. The pipeline creates it. Without the Turnstile
+  permission it warns, and sign-up works without the check. Only `/account/` may
+  load it (see `public/_headers`). One network can ask for ten PINs and reset
+  links a day, and try 40 wrong passwords in 15 minutes.
 - **Mistakes** are shown under their own field (`public/js/lib/field-errors.js`). The
   server checks everything again, and names the field in its answer. A refused
   sign-in doesn't say whether the username or the password was wrong.
@@ -314,7 +324,7 @@ trips and shares them with clients, and changes the site's settings.
 - **Site settings** cover a notice, closing the contact form, the example fees, which guides are
   listed, the home page's headline and introduction, the about text, what is included, and the
   questions. The database holds only what differs from `js/data.js`, and pages load it from
-  `/api/site`. Hiding a guide takes it out of the lists, but its page and the sitemap stay.
+  `/api/site.js`. Hiding a guide takes it out of the lists, but its page and the sitemap stay.
   The fees are always shown as examples: to charge real ones, change `feesNote` and
   `planningFeeText` in `js/data.js`.
 
@@ -334,14 +344,37 @@ trips and shares them with clients, and changes the site's settings.
 `style-src 'self'`, `font-src 'self'`): no inline scripts or styles, no
 font CDNs. City colours are therefore set from script via the CSSOM
 (`element.style.setProperty`), which the CSP allows, rather than as
-`style=""` attributes, which it blocks. Images may also be `blob:`, which the
+`style=""` attributes, which it blocks. The build also adds them to the
+published stylesheet, so they are right before any script runs. Images may also be `blob:`, which the
 profile photo needs to open very large pictures.
 
 ## Without JavaScript
 
-The header, destination cards, guides, and footer render from JS. With JS
-off, guide pages show a `<noscript>` fallback (name and intro), and the
-home hero and contact form still work.
+The build runs every component once and writes its markup into the page in
+`dist/` (`tools/prerender.mjs`), so search engines and slow phones get the full
+content at once. In the browser the component keeps that markup and
+`afterRender()` adds its behaviour.
+
+So `render()` must give the same result for every visitor. Put anything that
+depends on the visitor, the current time or a server's answer in
+`afterRender()`. A tag without `data-from`, like `<gta-account>`, is left for
+the browser to render.
+
+`npm run dev` serves `public/`, where the browser renders everything, so edits
+to scripts and styles show on reload. The checks and `npm run preview` use `dist/`.
+
+## Exchange rates
+
+Guides show daily costs in local money. The euro and pound rates come from the
+[European Central Bank](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html),
+which publishes them on working days, free and without a key. `worker/rates.js`
+asks for them at most every few hours in each Cloudflare location, and keeps the
+last good answer for up to
+30 days. If there is none, pages use `BUILT_IN_RATES` in `js/lib/currency.js`. The
+page always gives the date of the rate it used. The two Caribbean currencies are
+fixed to the dollar, so they need no updates.
+
+To add a currency the bank covers, add it to `CURRENCIES` and `BUILT_IN_RATES`.
 
 ## Facts to check again
 
@@ -350,8 +383,6 @@ These change, and were last checked in November 2026:
 - **Travel advisory levels** in `js/travel-info.js`. The UK and Spain levels
   came from secondary sources. Compare all of them with travel.state.gov and
   update `level` and `asOf`.
-- **Exchange rates** in `js/lib/currency.js`, used to show daily costs in local
-  money. Change the rates and `RATES_DATE` together.
 - **Daily cost figures** (`budget` in `js/destinations.js`) are averages
   reported by travellers, and the source gives no date.
 - **Ticket prices, fares and opening days** in the guides and field notes.

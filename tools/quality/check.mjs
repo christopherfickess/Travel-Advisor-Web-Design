@@ -11,7 +11,7 @@ import { join, extname, resolve } from "node:path";
 import { chromium } from "playwright-core";
 import { allPages, apiAnswer, SITE } from "./site.mjs";
 
-const ROOT = resolve(process.env.SITE_ROOT || "public");
+const ROOT = resolve(process.env.SITE_ROOT || "dist");
 if (!existsSync(join(ROOT, "index.html"))) { console.error(`${ROOT} has no index.html, so there is no site to check.`); process.exit(2); }
 const PORT = Number(process.env.PORT || 4488);
 const PAGES = process.env.PAGES ? process.env.PAGES.split(",") : allPages(ROOT);
@@ -32,7 +32,7 @@ for (const line of readFileSync(join(ROOT, "_headers"), "utf8").split("\n")) {
 
 const server = createServer((req, res) => {
   const answer = apiAnswer(req.url);
-  if (answer) { res.writeHead(200, { ...headers, "Content-Type": "application/json" }).end(answer); return; }
+  if (answer) { res.writeHead(200, { ...headers, "Content-Type": answer.type }).end(answer.body); return; }
   let p = decodeURIComponent(req.url.split("?")[0]);
   let f = join(ROOT, p);
   if (existsSync(f) && statSync(f).isDirectory()) f = join(f, "index.html");

@@ -1,6 +1,5 @@
-// What the owner changed on the admin page. Pages are drawn with the standard
-// wording from data.js first, and only the parts that were changed are drawn
-// again. So a page never waits for the server, and still works without it.
+// What the owner changed on the admin page. The published pages hold the standard
+// wording from data.js, and only the parts that were changed are drawn again.
 import { countGuides, exampleFees, planningFeeText } from "../data.js";
 
 // The standard value of everything the owner can change. The admin page shows
@@ -77,13 +76,9 @@ export function applySiteSettings(content, changes) {
   }
 }
 
-export async function loadSiteSettings(content) {
-  // The admin page needs the standard wording, and loads the settings itself.
-  if (document.querySelector("gta-admin")) return;
-  try {
-    const response = await fetch("/api/site");
-    if (response.ok) applySiteSettings(content, await response.json());
-  } catch {
-    // The standard wording stays.
-  }
+// window.siteChanges comes from /api/site.js in the page's head. Without it, the
+// standard wording stays. The admin page doesn't load it, because it needs that wording.
+export function loadSiteSettings(content) {
+  if (window.siteChanges) applySiteSettings(content, window.siteChanges);
+  delete document.documentElement.dataset.changing;
 }

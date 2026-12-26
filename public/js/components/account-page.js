@@ -1,6 +1,7 @@
 import { html, link, resolve } from "../core.js";
 import { callAccount } from "../lib/account-api.js";
 import { setAccountHint } from "../lib/account-hint.js";
+import { startBotCheck } from "../lib/bot-check.js";
 import { callAccountVerified } from "../lib/confirm-identity.js";
 import { checkFields } from "../lib/field-errors.js";
 import { createPasskey, passkeysWork, usePasskey } from "../lib/passkeys.js";
@@ -47,6 +48,7 @@ export class AccountPage extends AccountView {
     if (this.resetToken) return this.showReset();
     const account = await callAccount();
     this.signedOut = !account.signedIn;
+    this.botCheckKey = account.botCheck;
     setAccountHint(account.signedIn ? { photo: account.photo } : null);
     if (account.signedIn) {
       // Drop #sign-in from the address, or signing out would open that form again.
@@ -146,6 +148,7 @@ export class AccountPage extends AccountView {
           ${emailField()}
           ${this.newPasswordField()}
           ${optionalFields()}
+          <div class="bot-check" data-bot-check></div>
           <button class="btn" type="submit">Create account</button>
         </form>
         <p class="account-or"><span>or</span></p>
@@ -160,14 +163,20 @@ export class AccountPage extends AccountView {
       this.showRecoveryCodes(recoveryCodes, pinSent ? { done: "Next: confirm your email", next: () => this.showPinStep(email) } : { done: "Go to my account" });
     };
     const form = this.view.querySelector("form");
-    this.onSubmit("sign-up", async (fields) => finish(await callAccount("/sign-up/password", { username: fields.username.value, password: fields.password.value, ...typedProfile(fields) })));
+    const nextToken = this.botCheckKey && startBotCheck(this.view.querySelector("[data-bot-check]"), this.botCheckKey);
+    const botToken = async () => {
+      if (!nextToken) return;
+      this.say("Checking that you're a person\u2026");
+      return nextToken().finally(() => this.say(""));
+    };
+    this.onSubmit("sign-up", async (fields) => finish(await callAccount("/sign-up/password", { username: fields.username.value, password: fields.password.value, ...typedProfile(fields), botToken: await botToken() })));
     const passkeySignUp = async () => {
       const fields = form.elements;
       // Everything but the passwords has to be right.
       if (!checkFields([fields.username, fields.email, fields.phone])) return;
       this.checkPasskeys();
       const profile = typedProfile(fields);
-      const passkey = await createPasskey(await callAccount("/sign-up/options", { username: fields.username.value, ...profile }));
+      const passkey = await createPasskey(await callAccount("/sign-up/options", { username: fields.username.value, ...profile, botToken: await botToken() }));
       finish(await callAccount("/sign-up", { passkey, ...profile }));
     };
     this.onClick("passkey", passkeySignUp, form);

@@ -125,7 +125,7 @@ export function showSettings(page, options) {
       throw error;
     }
     // So the owner sees the change on their next page, not the copy this browser kept.
-    await fetch("/api/site", { cache: "reload" }).catch(() => {});
+    await fetch("/api/site.js", { cache: "reload" }).catch(() => {});
     await page.go("#settings", "Settings saved.");
   });
 }
