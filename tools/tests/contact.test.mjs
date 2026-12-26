@@ -27,7 +27,13 @@ test("a good request is emailed with every field, and replies go to the visitor"
   assert.equal(sentEmails.length, 1);
   assert.equal(sentEmails[0].to, "owner@travel.example");
   assert.deepEqual(sentEmails[0].replyTo, { email: "pat@example.com", name: "Pat Lee" });
-  for (const text of ["Paris", "Late June", "Two of us"]) assert.ok(sentEmails[0].text.includes(text), text);
+  for (const text of ["Pat Lee", "pat@example.com", "Paris", "Late June", "Two of us", "travel.example"]) assert.ok(sentEmails[0].text.includes(text), text);
+});
+
+test("the email doesn't pose as the visitor, which spam filters distrust", async () => {
+  await postForm(goodForm);
+  assert.deepEqual(sentEmails[0].from, { email: "form@travel.example", name: "Gredin Travel Advisor" });
+  assert.doesNotMatch(sentEmails[0].text, /^From:/m);
 });
 
 test("bad input, other sites, bots and floods send nothing", async (context) => {
