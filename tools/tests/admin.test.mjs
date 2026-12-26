@@ -13,7 +13,7 @@ import worker from "../../worker/index.js";
 
 const SITE = "https://travel.example";
 const folder = mkdtempSync(join(tmpdir(), "admin-"));
-let platform, env, ownerEmails, clientEmails, background;
+let platform, env, published, ownerEmails, clientEmails, background;
 
 before(async () => {
   platform = await getPlatformProxy({ persist: { path: folder }, remoteBindings: false });
@@ -49,7 +49,9 @@ beforeEach(async () => {
   clientEmails = [];
   background = [];
   globalThis.fetch = async (url, options) => (clientEmails.push(JSON.parse(options.body)), Response.json({ id: "1" }));
+  published = { change: 0, settings: {} };
   env = {
+    ASSETS: { fetch: async () => Response.json(published) },
     DB: platform.env.DB,
     ACCOUNT_RATE_LIMIT: { limit: async () => ({ success: true }) }, CONTACT_RATE_LIMIT: { limit: async () => ({ success: true }) },
     CONTACT_EMAIL: { send: async (email) => ownerEmails.push(email) }, CONTACT_TO: "inbox@example.com", CONTACT_FROM: "travel@example.com",
@@ -220,30 +222,51 @@ test("a trip that can't be right is refused", async () => {
   }
 });
 
-test("visitors get the settings, only the known ones are kept, and closing stops the contact form", async (context) => {
+const siteChanges = async () => {
+  const response = await worker.fetch(new Request(`${SITE}/api/site.js`), env);
+  const page = { window: {}, document: { documentElement: { dataset: {} } }, setTimeout: () => {} };
+  runInNewContext(await response.text(), page);
+  assert.equal(page.document.documentElement.dataset.changing, Object.keys(page.window.siteChanges).join(" ") || undefined);
+  return [JSON.parse(JSON.stringify(page.window.siteChanges)), response.headers.get("cache-control")];
+};
+const KEPT = "public, max-age=300";
+
+test("pausing trips and the notice work at once, everything else waits until it is merged", async () => {
   await makeAdmin();
-  const site = async () => {
-    const response = await worker.fetch(new Request(`${SITE}/api/site.js`), env);
-    const page = { window: {}, document: { documentElement: { dataset: {} } }, setTimeout: () => {} };
-    runInNewContext(await response.text(), page);
-    assert.equal(page.document.documentElement.dataset.changing, Object.keys(page.window.siteChanges).join(" ") || undefined);
-    return JSON.parse(JSON.stringify(page.window.siteChanges));
-  };
-  assert.deepEqual(await site(), {});
-  const settings = { headline: "  Go  places ", aboutText: "One\n\nTwo", longTripFee: 400, hiddenGuides: ["paris", "paris"], faq: [{ q: "Q", a: "A", link: "x" }], feesNote: "Real prices", bookingClosed: true };
-  await answer(await post("/admin/settings", { version: 0, settings }, "owner"));
-  assert.deepEqual(await site(), { headline: "Go places", aboutText: "One\n\nTwo", longTripFee: 400, hiddenGuides: ["paris"], faq: [{ q: "Q", a: "A" }], bookingClosed: true });
+  assert.deepEqual(await siteChanges(), [{}, KEPT]);
+  const typed = { headline: "  Go  places ", aboutText: "One\n\nTwo", longTripFee: 400, hiddenGuides: ["paris", "paris"], faq: [{ q: "Q", a: "A", link: "x" }], feesNote: "Real prices", notice: "Closed", bookingClosed: true };
+  const reviewed = { headline: "Go places", aboutText: "One\n\nTwo", faq: [{ q: "Q", a: "A" }], longTripFee: 400, hiddenGuides: ["paris"] };
+  const saved = await answer(await post("/admin/settings", { version: 0, settings: typed }, "owner"));
+  assert.deepEqual(saved, { settings: { notice: "Closed", bookingClosed: true, ...reviewed }, version: 1, change: 1, published: {} });
+  assert.deepEqual(await siteChanges(), [{ notice: "Closed", bookingClosed: true }, KEPT]);
   assert.equal((await contact({})).status, 409);
   assert.equal(ownerEmails.length, 0);
-  // A database that never answers must not hold up the page.
-  const { DB } = env;
+  // A change to the first panel alone isn't a new one to review.
+  assert.equal((await answer(await post("/admin/settings", { version: 1, settings: { ...saved.settings, bookingClosed: false } }, "owner"))).change, 1);
+
+  // Merged, with an edit by the reviewer. That is what counts from now on.
+  published = { change: 1, settings: { ...reviewed, headline: "Go further" } };
+  assert.deepEqual((await siteChanges())[0], { notice: "Closed", bookingClosed: false, ...published.settings });
+  const now = await answer(await get("/admin", "owner"));
+  assert.equal(now.settings.headline, "Go further");
+  assert.ok(!("published" in now));
+  // Saving that again changes nothing, and the next real change gets the next number.
+  assert.equal((await answer(await post("/admin/settings", { version: 2, settings: now.settings }, "owner"))).change, 1);
+  assert.equal((await answer(await post("/admin/settings", { version: 3, settings: { ...now.settings, headline: "Home" } }, "owner"))).change, 2);
+  // Going back to what is on the site drops the change.
+  const dropped = await answer(await post("/admin/settings", { version: 4, settings: now.settings }, "owner"));
+  assert.ok(!("published" in dropped));
+});
+
+test("wrong settings are refused, and a page never waits for a slow database", async (context) => {
+  await makeAdmin();
+  for (const wrong of [{ shortTripFee: -1 }, { shortTripFee: 1.5 }, { hiddenGuides: ["<b>"] }, { faq: [{ q: "", a: "A" }] }, { headline: "x".repeat(101) }]) {
+    await answer(await post("/admin/settings", { version: 0, settings: wrong }, "owner"), 400);
+  }
+  published = { change: 1, settings: { headline: "Reviewed" } };
   env.DB = { prepare: () => ({ first: () => new Promise(() => {}) }) };
   context.mock.method(console, "error", () => {});
-  assert.deepEqual(await site(), {});
-  env.DB = DB;
-  for (const wrong of [{ shortTripFee: -1 }, { shortTripFee: 1.5 }, { hiddenGuides: ["<b>"] }, { faq: [{ q: "", a: "A" }] }, { headline: "x".repeat(101) }]) {
-    await answer(await post("/admin/settings", { version: 1, settings: wrong }, "owner"), 400);
-  }
+  assert.deepEqual(await siteChanges(), [{ headline: "Reviewed" }, "no-store"]);
 });
 
 test("a client's download has their trips and requests, and deleting the account deletes them", async () => {

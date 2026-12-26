@@ -1,10 +1,12 @@
 // The admin page's site settings. Everything starts from the standard wording in
-// data.js, and only what is different from it is sent.
+// data.js, and only what is different from it is sent. The first panel works at
+// once. The rest goes to GitHub as a pull request (worker/admin/settings.js).
 import { html, resolve } from "../core.js";
 import { callAccount } from "../lib/account-api.js";
 import { lines } from "../lib/trip-plan.js";
 import { standardSettings } from "../lib/site-settings.js";
 
+const PULL_REQUESTS = "https://github.com/christopherfickess/Travel-Advisor-Web-Design/pulls";
 const same = (one, other) => JSON.stringify(one) === JSON.stringify(other);
 let rows = 0;
 
@@ -45,7 +47,7 @@ function typedSettings(form, standard, featuredBefore) {
 export function showSettings(page, options) {
   const content = Object.fromEntries(["home", "bookingClosedMessage", "about", "included", "faq", "featuredTrips"].map((name) => [name, resolve(name)]));
   const standard = standardSettings(content);
-  const { settings: saved, version } = page.data;
+  const { settings: saved, version, published } = page.data;
   const now = { ...standard, ...saved };
   const places = resolve("destinations");
   const order = resolve("destinationOrder");
@@ -53,16 +55,27 @@ export function showSettings(page, options) {
 
   page.showTab("settings", html`
     <h2 class="admin-title" tabindex="-1">Site settings</h2>
-    <p class="account-hint">Visitors see a change within five minutes. Empty a field to go back to the standard wording.</p>
+    <p class="account-hint">Empty a field to go back to the standard wording.</p>
+    ${published ? html`
+      <section class="portal-panel" aria-labelledby="waiting-title">
+        <h2 id="waiting-title">Waiting for review</h2>
+        <p>Your last changes aren't on the site yet. They become a pull request on GitHub, usually within half an hour, and go live about five minutes after it is merged.</p>
+        <div class="account-actions">
+          <a class="btn btn-small" href="${PULL_REQUESTS}" target="_blank" rel="noopener">Open GitHub</a>
+          <button class="btn btn-small btn-ghost" type="button" data-discard>Drop these changes</button>
+        </div>
+      </section>` : ""}
     <form class="plan-form" data-form="settings" data-keep>
       <section class="portal-panel" aria-labelledby="open-title">
-        <h2 id="open-title">New trips</h2>
+        <h2 id="open-title">New trips and notice</h2>
+        <p>These work without a review. Visitors see them within five minutes.</p>
         <div class="plan-fields">
           <label class="account-check"><input type="checkbox" name="bookingClosed"${now.bookingClosed ? html` checked` : ""} /><span>Stop taking new trips for now</span></label>
           <label class="field"><span>Message shown instead of the contact form</span><input name="closedMessage" value="${now.closedMessage}" maxlength="300" autocomplete="off" /></label>
           <label class="field"><span>Notice at the top of every page (optional)</span><input name="notice" value="${now.notice}" maxlength="200" autocomplete="off" placeholder="Our office is closed from January 1 to 5." /></label>
         </div>
       </section>
+      <p class="account-hint">Everything below is reviewed on GitHub before visitors see it. That page is public, so don't write anything private here.</p>
       <section class="portal-panel" aria-labelledby="fees-title">
         <h2 id="fees-title">Example fees</h2>
         <p>The site always says that these are examples and no real fees have been set.</p>
@@ -118,14 +131,26 @@ export function showSettings(page, options) {
     if (typed.hiddenGuides.length === order.length) throw new Error("Show at least one destination.");
     if (typed.featuredGuides.length > 6) throw new Error("Pick up to six sample trips for the home page.");
     const changes = Object.fromEntries(Object.entries(typed).filter(([name, value]) => !same(value, standard[name])));
+    await save(changes);
+  });
+  page.view.querySelector("[data-discard]")?.addEventListener("click", async ({ target }) => {
+    target.disabled = true;
+    // Only what waits goes back. The parts that work at once stay as they are.
+    const { notice, bookingClosed, closedMessage } = saved;
+    await save({ notice, bookingClosed, closedMessage, ...published }, "Changes dropped.").catch((error) => page.say(error.message));
+    target.disabled = false;
+  });
+
+  async function save(settings, done) {
+    let after;
     try {
-      await callAccount("/admin/settings", { version, settings: changes });
+      after = await callAccount("/admin/settings", { version, settings });
     } catch (error) {
       if (error.code === "changed") throw new Error(`${error.message} Copy what you typed, then reload the page.`);
       throw error;
     }
-    // So the owner sees the change on their next page, not the copy this browser kept.
+    // So the admin sees the change on their next page, not the copy this browser kept.
     await fetch("/api/site.js", { cache: "reload" }).catch(() => {});
-    await page.go("#settings", "Settings saved.");
-  });
+    await page.go("#settings", done ?? (after.published ? "Settings saved. The changes to review will be on GitHub soon." : "Settings saved."));
+  }
 }

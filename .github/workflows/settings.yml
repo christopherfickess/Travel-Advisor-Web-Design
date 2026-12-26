@@ -1,0 +1,36 @@
+name: Site settings
+
+# Opens a pull request when an admin saved settings that need a review
+# (tools/settings-pr.mjs). "Run workflow" does it without waiting for the next time.
+# GitHub can start a scheduled run late. It also pauses them after 60 days without
+# a change to the repository, and emails you first.
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write # the branch
+  pull-requests: write
+
+concurrency:
+  group: site-settings
+  cancel-in-progress: false
+
+jobs:
+  propose:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: node tools/settings-pr.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}

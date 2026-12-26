@@ -27,7 +27,9 @@ const resend = createServer((request, response) => {
 const pinFor = (address) => until(`a PIN for ${address}`, () => clientEmails.find(({ to, subject }) => to[0] === address && subject.includes("is your PIN"))?.subject.slice(0, 6));
 
 const server = spawn(process.execPath, [wrangler, "dev", "--port", String(PORT), "--host", `localhost:${PORT}`, "--upstream-protocol", "http", "--persist-to", folder, "--var", "CONTACT_TO:inbox@example.com", "--var", "RESEND_API_KEY:test", "--var", "RESEND_URL:http://localhost:4525/", "--show-interactive-dev-session=false"], { stdio: "pipe" });
-process.on("exit", () => { server.kill(); rmSync(folder, { recursive: true, force: true }); });
+const standardSettings = readFileSync("public/site-settings.json");
+writeFileSync("dist/site-settings.json", standardSettings);
+process.on("exit", () => { server.kill(); writeFileSync("dist/site-settings.json", standardSettings); rmSync(folder, { recursive: true, force: true }); });
 // wrangler dev writes the emails to the site's inbox to files, and says where.
 let log = "";
 for (const stream of [server.stdout, server.stderr]) stream.on("data", (part) => (log += part));
@@ -79,6 +81,9 @@ const noSidewaysScroll = async (page) => {
 };
 const axeSource = readFileSync("node_modules/axe-core/axe.min.js", "utf8");
 async function accessible(page) {
+  // A button that lands under the mouse changes color for a moment, and can't be measured then.
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(400);
   await page.evaluate(axeSource);
   const { violations } = await page.evaluate(() => axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }));
   assert.deepEqual(violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.target).join(", ")}`), []);
@@ -249,7 +254,31 @@ try {
     await page.locator("[data-question]").last().locator("[data-part=q]").fill("Do you plan honeymoons?");
     await page.locator("[data-question]").last().locator("[data-part=a]").fill("Yes.");
     await page.click("[data-form=settings] > [type=submit]");
-    await status("Settings saved");
+    await status("will be on GitHub soon");
+    await heading("Waiting for review");
+    await accessible(page);
+    await shot(page, "settings-waiting");
+    const onSite = async () => (await fetch(`${BASE}/api/site.js`)).text();
+    assert.match(await onSite(), /\(\{"notice":"Closed January 1 to 5\."\}\);/, "only the notice is on the site before the review");
+    const publish = async () => {
+      // What merging the pull request and deploying does, in dist/ only.
+      const { settings, change } = await page.evaluate(async () => (await fetch("/api/account/admin")).json());
+      const { notice, bookingClosed, closedMessage, ...reviewed } = settings;
+      writeFileSync("dist/site-settings.json", JSON.stringify({ change, settings: reviewed }));
+      await until("the published settings", async () => (await onSite()).includes(reviewed.headline));
+    };
+    await publish();
+    await page.reload();
+    await heading("Site settings");
+    assert.equal(await page.locator("text=Waiting for review").count(), 0);
+    // A second change can be dropped, and the notice stays.
+    await page.fill("[name=headline]", "Never mind");
+    await page.click("[data-form=settings] > [type=submit]");
+    await heading("Waiting for review");
+    await page.click("[data-discard]");
+    await status("Changes dropped");
+    assert.equal(await page.inputValue("[name=headline]"), "Small trips, <i>planned well</i>.");
+    assert.equal(await page.inputValue("[name=notice]"), "Closed January 1 to 5.");
 
     // The old headline must never be on screen, not even while the scripts are still loading.
     const visitor = await browser.newPage();
@@ -281,7 +310,7 @@ try {
     await later.goto(BASE);
     await later.locator(".contact-closed", { hasText: "aren't taking new trips" }).waitFor();
     assert.ok(!(await later.locator(".contact-form").isVisible()));
-    ok("the settings change the public pages, fees stay marked as examples, and bookings can be closed");
+    ok("reviewed settings change the public pages once merged, fees stay marked as examples, and bookings can be closed");
   }
   await gwen.close();
   await pat.close();
