@@ -68,6 +68,8 @@ export async function acceptPassword(env, typedUsername, typedPassword) {
   const username = String(typedUsername ?? "").trim().toLowerCase().slice(0, 60);
   const password = String(typedPassword ?? "").slice(0, MAX_LENGTH + 1);
   if (!username || !password) throw new ApiError(400, "Enter your username and password.");
+  // No username has an @ in it.
+  if (username.includes("@")) throw new ApiError(400, "Sign in with your username, not your email address.");
   await countTry(env, username);
   const saved = await env.DB.prepare("SELECT user_id, hash FROM users JOIN passwords ON passwords.user_id = users.id WHERE lower(name) = lower(?)").bind(username).first();
   const { matches } = await askHasher(env, username, { password, stored: saved?.hash ?? NOBODY });

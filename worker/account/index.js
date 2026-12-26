@@ -4,8 +4,10 @@ import { ApiError, json, readJson } from "./http.js";
 import { acceptNewPasskey, acceptPasskey, askForNewPasskey, askForPasskey, clearChallenge, countCodeTry, finishCode, newUserId, waitForCode } from "./passkeys.js";
 import { acceptPassword, checkUsername, createUser, newPassword, refuseTakenUsername } from "./passwords.js";
 import { removePhoto, savePhoto, showPhoto } from "./photo.js";
+import { checkProfile, newProfile, readProfile, saveProfile } from "./profile.js";
 import { newRecoveryCodes, useRecoveryCode } from "./recovery.js";
 import * as settings from "./security.js";
+import * as trips from "./trips.js";
 import { endSession, findSession, requireFreshSession, startSession } from "./sessions.js";
 
 async function overview(request, env) {
@@ -14,11 +16,12 @@ async function overview(request, env) {
   const counts = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM passkeys WHERE user_id = ?1) AS passkeys, (SELECT COUNT(*) FROM recovery_codes WHERE user_id = ?1 AND used_at IS NULL) AS codes, (SELECT version FROM photos WHERE user_id = ?1) AS photo, EXISTS (SELECT 1 FROM passwords WHERE user_id = ?1) AS password")
     .bind(session.user_id)
     .first();
-  return json({ signedIn: true, name: session.user_name, createdAt: session.user_created_at, photo: counts.photo, hasPassword: Boolean(counts.password), passkeys: counts.passkeys, recoveryCodesLeft: counts.codes });
+  return json({ signedIn: true, name: session.user_name, createdAt: session.user_created_at, photo: counts.photo, hasPassword: Boolean(counts.password), passkeys: counts.passkeys, recoveryCodesLeft: counts.codes, profile: await readProfile(env, session.user_id), ...(await trips.listTrips(env, session.user_id)) });
 }
 
 async function signUpOptions(request, env, body) {
   const name = checkUsername(body.username);
+  checkProfile(body); // So a mistake shows before the device makes a passkey.
   await refuseTakenUsername(env, name);
   const { options, cookie } = await askForNewPasskey(request, env, "sign-up", { id: newUserId(), name });
   return json(options, { cookies: [cookie] });
@@ -26,18 +29,20 @@ async function signUpOptions(request, env, body) {
 
 // The account is only created once its passkey works, so nothing is left behind by a sign-up that was given up.
 async function signUp(request, env, body) {
-  const { user, insert } = await acceptNewPasskey(request, env, "sign-up", body);
+  const profile = checkProfile(body);
+  const { user, insert } = await acceptNewPasskey(request, env, "sign-up", body.passkey);
   const { codes, inserts } = await newRecoveryCodes(env, user.id);
-  await createUser(env, user, [insert, ...inserts]);
+  await createUser(env, user, [insert, newProfile(env, user.id, profile), ...inserts]);
   return json({ recoveryCodes: codes }, { cookies: [await startSession(request, env, user.id), clearChallenge()] });
 }
 
 async function signUpWithPassword(request, env, body) {
   const user = { id: newUserId(), name: checkUsername(body.username) };
+  const profile = checkProfile(body);
   await refuseTakenUsername(env, user.name);
   const savePassword = await newPassword(env, user, body.password);
   const { codes, inserts } = await newRecoveryCodes(env, user.id);
-  await createUser(env, user, [savePassword, ...inserts]);
+  await createUser(env, user, [savePassword, newProfile(env, user.id, profile), ...inserts]);
   return json({ recoveryCodes: codes }, { cookies: [await startSession(request, env, user.id)] });
 }
 
@@ -112,6 +117,7 @@ const ROUTES = {
   "POST /api/account/verify/password": settings.verifyPassword,
   "POST /api/account/password": settings.setPassword,
   "POST /api/account/password/remove": settings.removePassword,
+  "POST /api/account/profile": saveProfile,
   "GET /api/account/photo": showPhoto,
   "POST /api/account/photo/remove": removePhoto,
   "POST /api/account/passkeys/rename": settings.renamePasskey,
@@ -122,6 +128,10 @@ const ROUTES = {
   "POST /api/account/authenticator/setup": settings.setUpAuthenticator,
   "POST /api/account/authenticator/turn-on": settings.turnOnAuthenticator,
   "POST /api/account/authenticator/turn-off": settings.turnOffAuthenticator,
+  "POST /api/account/trips": trips.saveTrip,
+  "POST /api/account/trips/update": trips.updateTrip,
+  "POST /api/account/trips/remove": trips.removeTrip,
+  "POST /api/account/requests/remove": trips.removeRequest,
   "POST /api/account/delete": settings.deleteAccount,
 };
 

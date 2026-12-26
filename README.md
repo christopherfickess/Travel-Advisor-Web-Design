@@ -213,7 +213,8 @@ as a custom tag that reads its content by path via `data-from`:
 | `<gta-fees-note>` | `FeesNote` | says the prices under "What you pay" are examples (`feesNote` in `js/data.js`). Set real fees and clear the note together |
 | `<gta-portal>` | `ClientPortal` | the sample client page: days, bookings, checklist, messages. A demo, so nothing is saved or sent |
 | `<gta-portal-preview>` | `PortalPreview` | a few of its bookings, on the home page |
-| `<gta-account>` | `AccountPage` | sign up, sign in, recovery codes, profile photo, and the signed-in account |
+| `<gta-account>` | `AccountPage` | sign up, sign in, recovery codes, profile photo, saved trips and past requests |
+| `<gta-save-trip>` | `SaveTrip` | the "Save this trip" button on a guide |
 | `<gta-security>` | `SecuritySettings` | password, passkeys, signed-in devices, authenticator app, recovery codes, data. Shares `AccountView` with `AccountPage` |
 
 `ContactForm` is a plain class (not a custom element) that wraps the
@@ -232,8 +233,9 @@ changing `site.base` in `data.js`.
 
 ## Customer accounts
 
-Demo accounts only: people pick a username, and no email is asked for. The
-header shows a person icon, or a profile photo once somebody adds one.
+Demo accounts only. Signing up asks for a username and an email address, and for
+a new password twice. Name, phone, home city and airport are optional. The header
+shows a person icon, or a profile photo once somebody adds one.
 
 - **Password or passkey.** Either one signs in, and the security settings can add
   the other. One of them always stays.
@@ -246,6 +248,9 @@ header shows a person icon, or a profile photo once somebody adds one.
   sends back a signature. The database holds only the public half of the key.
   A passkey only works on the web address it was made on, so changing the
   address means everyone needs a new one.
+- **Email addresses are not checked,** because the free plan can't email customers.
+  So an address can't sign in or reset a password, and two accounts can have the
+  same one. Accounts from before sign-up asked for it can add one.
 - **Profile photos** are optional. The page shrinks them to 256 pixels, which
   drops location details, and only their owner can load them.
 - **Recovery codes.** Ten at sign-up, each works once, stored as hashes. They also
@@ -259,6 +264,10 @@ header shows a person icon, or a profile photo once somebody adds one.
   is stored readable, which checking a code needs.
 - **Your data.** The security settings can download it, and can delete the
   account and everything in it.
+- **Trips and requests.** Guides can be saved with dates and notes. Planning
+  calls asked for while signed in are listed, without the name, email or message.
+  Both are the same on every device, and an edit from an old copy is refused
+  instead of overwriting a newer one.
 - **Cost.** The database is Cloudflare D1 on the free plan. Over the free daily
   limit, accounts stop until midnight UTC and nothing is charged. The rest of
   the site and the contact form keep working.
@@ -272,7 +281,8 @@ with a pretend fingerprint reader.
 - **Home hero headline and intro** stay in `index.html` so they're in the
   page before any JS runs.
 - **Contact form** stays in `index.html` so it works without JS too. It posts to
-  `/api/contact` (`worker/contact.js`), which emails it. Nothing is stored.
+  `/api/contact` (`worker/contact.js`), which emails it. Nothing is stored, except the trip
+  details in the account of someone who is signed in.
 
 ## Security policy
 

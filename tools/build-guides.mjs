@@ -236,7 +236,7 @@ await writeFile(
     themeColor: "#14262E",
     path: "account/",
     indexed: false,
-    main: `    <p class="portal-demo"><strong>Demo accounts only.</strong> Use a made-up username, a password you use nowhere else, and no real personal details.</p>
+    main: `    <p class="portal-demo"><strong>Demo accounts only.</strong> Use a password you use nowhere else, and never enter passport or card numbers. <a href="../privacy/">What we keep</a></p>
     <section class="page-head is-plain">
       <h1>Your account</h1>
     </section>

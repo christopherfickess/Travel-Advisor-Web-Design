@@ -4,8 +4,10 @@ import { ApiError, clearCookie, json, tidyText } from "./http.js";
 import { acceptPasskey, askForPasskey, clearChallenge } from "./passkeys.js";
 import { acceptPassword, hasPassword, newPassword } from "./passwords.js";
 import { readPhoto } from "./photo.js";
+import { readProfile } from "./profile.js";
 import { newRecoveryCodes } from "./recovery.js";
 import { endSession, findSession, markVerified, requireFreshSession, requireSession, SESSION_COOKIE } from "./sessions.js";
+import { listTrips } from "./trips.js";
 
 const MAX_LABEL = 40;
 // Enough of the stored hash to tell a person's sessions apart. It can't be used to sign in.
@@ -137,10 +139,12 @@ export async function downloadData(request, env) {
   const session = await requireSession(request, env);
   const access = await listAccess(env, session);
   const photo = await readPhoto(env, session.user_id);
+  const { trips, requests } = await listTrips(env, session.user_id);
   const asDate = (seconds) => new Date(seconds * 1000).toISOString();
   const withDates = ({ id, current, createdAt, lastUsedAt, lastSeenAt, ...rest }) => ({ ...rest, created: asDate(createdAt), lastUsed: asDate(lastUsedAt ?? lastSeenAt) });
   return json({
     username: session.user_name,
+    details: await readProfile(env, session.user_id),
     photo: photo ? `data:${photo.type};base64,${Buffer.from(photo.data).toString("base64")}` : null,
     created: asDate(session.user_created_at),
     passkeys: access.passkeys.map(withDates),
@@ -148,6 +152,8 @@ export async function downloadData(request, env) {
     hasPassword: access.hasPassword,
     unusedRecoveryCodes: access.recoveryCodesLeft,
     authenticatorApp: access.authenticatorOn,
+    savedTrips: trips.map(({ guide, dates, notes, createdAt }) => ({ guide, dates, notes, saved: asDate(createdAt) })),
+    pastRequests: requests.map(({ id, createdAt, ...rest }) => ({ ...rest, sent: asDate(createdAt) })),
   });
 }
 

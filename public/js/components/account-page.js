@@ -1,10 +1,13 @@
-import { html, link } from "../core.js";
+import { html, link, resolve } from "../core.js";
 import { callAccount } from "../lib/account-api.js";
 import { setAccountHint } from "../lib/account-hint.js";
 import { createPasskey, passkeysWork, usePasskey } from "../lib/passkeys.js";
+import { emailField, optionalFields, typedProfile } from "../lib/profile-fields.js";
 import { squarePhoto } from "../lib/profile-photo.js";
 import { AccountView } from "./account-view.js";
 import { personIcon, profilePhoto } from "./person-icon.js";
+
+const day = (seconds) => new Date(seconds * 1000).toLocaleDateString("en-US", { dateStyle: "long" });
 
 // <gta-account>
 // Signing up, signing in, and the account itself. Which of those shows depends
@@ -18,22 +21,38 @@ export class AccountPage extends AccountView {
     window.addEventListener("hashchange", () => {
       if (this.signedOut) this.showSignedOut();
     });
+    // Coming back to this tab picks up what was changed on another device.
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && this.account && !this.isEditing()) this.sync().catch(() => {});
+    });
   }
 
-  async load() {
+  async load(options) {
     const account = await callAccount();
     this.signedOut = !account.signedIn;
     setAccountHint(account.signedIn ? { photo: account.photo } : null);
     if (account.signedIn) {
       // Drop #sign-in from the address, or signing out would open that form again.
       history.replaceState(null, "", window.location.pathname);
-      this.showAccount(account);
+      this.showAccount(account, options);
     } else {
       this.showSignedOut();
     }
   }
 
+  // Shows the account again, but only if something is different.
+  async sync() {
+    const account = await callAccount();
+    if (this.account && !this.isEditing() && JSON.stringify(account) !== JSON.stringify(this.account)) await this.load({ focus: false });
+  }
+
+  // An open trip may hold typing that isn't saved yet.
+  isEditing() {
+    return Boolean(this.view.querySelector("details[open]"));
+  }
+
   showSignedOut() {
+    this.account = null;
     if (window.location.hash === "#sign-up") this.showSignUp();
     else if (window.location.hash === "#sign-in") this.showSignIn();
     else this.showStart();
@@ -45,7 +64,7 @@ export class AccountPage extends AccountView {
         <section class="portal-panel account-start" aria-labelledby="start-title">
           <span class="account-picture">${personIcon}</span>
           <h2 id="start-title" tabindex="-1">Welcome</h2>
-          <p>Sign in, or create a demo account to try it out.</p>
+          <p>Save your trips and requests, and see them on any device.</p>
           <a class="btn" href="#sign-in">Sign in</a>
           <a class="btn btn-ghost" href="#sign-up">Create account</a>
         </section>
@@ -99,12 +118,14 @@ export class AccountPage extends AccountView {
         <h2 id="sign-up-title" tabindex="-1">Create account</h2>
         <form data-form="sign-up">
           <label class="field"><span>Username</span><input name="username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9._\\-]+" title="Letters, numbers, dots, dashes and underscores" autocomplete="username" autocapitalize="none" spellcheck="false" /></label>
+          ${emailField()}
           ${this.newPasswordField()}
+          ${optionalFields()}
           <button class="btn" type="submit">Create account</button>
         </form>
         <p class="account-or"><span>or</span></p>
         <button class="btn btn-ghost" type="button" data-action="passkey">Use a passkey instead</button>
-        <p class="account-hint">Pick a username first. A passkey signs you in with your fingerprint, face or screen lock, so there is no password to remember.</p>
+        <p class="account-hint">Fill in a username and email first, and leave the passwords empty. A passkey signs you in with your fingerprint, face or screen lock, so there is no password to remember.</p>
       </section>
       <p class="account-next">Already have an account? <a href="#sign-in">Sign in</a></p>
     `);
@@ -112,12 +133,15 @@ export class AccountPage extends AccountView {
       this.signedOut = false;
       this.showRecoveryCodes(recoveryCodes, { done: "Go to my account" });
     };
-    this.onSubmit("sign-up", async ({ username, password }) => finish(await callAccount("/sign-up/password", { username: username.value, password: password.value })));
+    this.onSubmit("sign-up", async (fields) => finish(await callAccount("/sign-up/password", { username: fields.username.value, password: fields.password.value, ...typedProfile(fields) })));
     this.onClick("passkey", async () => {
-      const { username } = this.view.querySelector("form").elements;
-      if (!username.reportValidity()) return;
+      const fields = this.view.querySelector("form").elements;
+      // Everything but the passwords has to be right.
+      if (![fields.username, fields.email, fields.phone].every((input) => input.reportValidity())) return;
       this.checkPasskeys();
-      finish(await callAccount("/sign-up", await createPasskey(await callAccount("/sign-up/options", { username: username.value }))));
+      const profile = typedProfile(fields);
+      const passkey = await createPasskey(await callAccount("/sign-up/options", { username: fields.username.value, ...profile }));
+      finish(await callAccount("/sign-up", { passkey, ...profile }));
     });
   }
 
@@ -178,14 +202,90 @@ export class AccountPage extends AccountView {
     this.onClick("back", async () => this.showSignIn());
   }
 
-  showAccount(account) {
+  savedTrips(trips) {
+    const places = resolve("destinations");
+    const nameOf = (trip) => places[trip.guide]?.name ?? trip.guide;
+    return html`
+      <section class="portal-panel" aria-labelledby="trips-title">
+        <h2 id="trips-title" tabindex="-1">Saved trips</h2>
+        ${trips.length ? "" : html`<p>Nothing saved yet. Open <a href="${link("destinations/")}">a guide</a> and choose "Save this trip".</p>`}
+        <ul class="security-list">
+          ${trips.map(
+            (trip, index) => html`
+              <li>
+                <p class="security-what"><a href="${link(`destinations/${trip.guide}/`)}">${nameOf(trip)}</a></p>
+                <p class="security-when">${trip.dates || "No dates yet"}</p>
+                ${trip.notes ? html`<p class="trip-notes">${trip.notes}</p>` : ""}
+                <details>
+                  <summary>Dates and notes<span class="visually-hidden"> for ${nameOf(trip)}</span></summary>
+                  <form data-form="trip-${index}">
+                    <label class="field"><span>When</span><input name="dates" value="${trip.dates}" maxlength="100" autocomplete="off" placeholder="Late June, about a week" /></label>
+                    <label class="field"><span>Notes</span><textarea name="notes" rows="4" maxlength="2000">${trip.notes}</textarea></label>
+                    <div class="account-actions">
+                      <button class="btn btn-small" type="submit">Save</button>
+                      <button class="btn btn-small btn-ghost" type="button" data-action="remove-trip-${index}">Remove trip</button>
+                    </div>
+                  </form>
+                </details>
+              </li>`
+          )}
+        </ul>
+      </section>
+    `;
+  }
+
+  pastRequests(requests) {
+    return html`
+      <section class="portal-panel" aria-labelledby="requests-title">
+        <h2 id="requests-title">Past requests</h2>
+        ${requests.length ? "" : html`<p>Planning calls you ask for while signed in show up here. <a href="${link("#contact")}">Book a free planning call</a>.</p>`}
+        <ul class="security-list">
+          ${requests.map(
+            (request, index) => html`
+              <li class="security-row">
+                <div>
+                  <p class="security-what">${request.destination || "Somewhere, not sure yet"}</p>
+                  <p class="security-when">Sent ${day(request.createdAt)}. Call: ${request.callTime}</p>
+                  <p class="security-when">${[request.dates, request.travellers, request.budget, request.pace && `${request.pace} pace`, request.interests].filter(Boolean).join(" · ")}</p>
+                </div>
+                <button class="btn btn-small btn-ghost" type="button" data-action="remove-request-${index}">Remove<span class="visually-hidden"> the request from ${day(request.createdAt)}</span></button>
+              </li>`
+          )}
+        </ul>
+      </section>
+    `;
+  }
+
+  details(profile) {
+    const rows = profile ? [["Email", profile.email], ["Full name", profile.fullName], ["Phone", profile.phone], ["Home city", profile.city], ["Preferred airport", profile.airport]] : [];
+    return html`
+      <section class="portal-panel" aria-labelledby="details-title">
+        <h2 id="details-title">Your details</h2>
+        ${profile ? "" : html`<p>This account has no email address yet.</p>`}
+        <dl class="account-details">
+          ${rows.map(([name, value]) => html`<div><dt>${name}</dt><dd>${value || "Not added"}</dd></div>`)}
+        </dl>
+        <details>
+          <summary>${profile ? "Edit details" : "Add your details"}</summary>
+          <form data-form="profile">
+            ${emailField(profile?.email)}
+            ${optionalFields(profile ?? {})}
+            <button class="btn btn-small" type="submit">Save details</button>
+          </form>
+        </details>
+      </section>
+    `;
+  }
+
+  showAccount(account, options) {
+    this.account = account;
     this.show(html`
       <section class="portal-panel" aria-labelledby="account-title">
         <div class="account-who">
           <span class="account-picture">${account.photo ? profilePhoto(account.photo) : personIcon}</span>
           <div>
             <h2 id="account-title" tabindex="-1">Hello, ${account.name}</h2>
-            <p>Member since ${new Date(account.createdAt * 1000).toLocaleDateString("en-US", { dateStyle: "long" })}</p>
+            <p>Member since ${day(account.createdAt)}</p>
           </div>
         </div>
         <div class="account-actions">
@@ -198,8 +298,40 @@ export class AccountPage extends AccountView {
           <button class="btn btn-small btn-ghost" type="button" data-action="sign-out">Sign out</button>
         </div>
       </section>
-      <p class="account-next">Planning something? <a href="${link("#contact")}">Book a free planning call</a> or <a href="${link("destinations/")}">read the guides</a>.</p>
-    `);
+      ${this.savedTrips(account.trips)}
+      ${this.pastRequests(account.requests)}
+      ${this.details(account.profile)}
+    `, options);
+    account.trips.forEach(({ id, version }, index) => {
+      this.onSubmit(`trip-${index}`, async ({ dates, notes }) => {
+        try {
+          await callAccount("/trips/update", { id, version, dates: dates.value, notes: notes.value });
+        } catch (error) {
+          // Keep what was typed in view, and say how to go on.
+          if (error.code === "changed") throw new Error(`${error.message} Copy what you typed, then reload the page to see the newest version.`);
+          throw error;
+        }
+        await this.load();
+        this.say("Trip saved.");
+      });
+      this.onClick(`remove-trip-${index}`, async () => {
+        await callAccount("/trips/remove", { id });
+        await this.load();
+        this.say("Trip removed.");
+      });
+    });
+    account.requests.forEach(({ id }, index) =>
+      this.onClick(`remove-request-${index}`, async () => {
+        await callAccount("/requests/remove", { id });
+        await this.load();
+        this.say("Removed from your account. The email we received stays in our inbox.");
+      })
+    );
+    this.onSubmit("profile", async (fields) => {
+      await callAccount("/profile", typedProfile(fields));
+      await this.load();
+      this.say("Your details are saved.");
+    });
     const picker = this.view.querySelector("[data-photo]");
     picker.addEventListener("change", () =>
       this.run(picker, async () => {

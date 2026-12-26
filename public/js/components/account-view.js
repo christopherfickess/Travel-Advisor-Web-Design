@@ -13,7 +13,7 @@ export class AccountView extends Component {
   afterRender() {
     this.view = this.querySelector("[data-view]");
     this.status = this.querySelector(".account-status");
-    this.load().catch((error) => {
+    this.load({ focus: false }).catch((error) => {
       this.view.innerHTML = "";
       this.say(error.message);
     });
@@ -28,9 +28,21 @@ export class AccountView extends Component {
     this.view.innerHTML = String(view);
     this.say("");
     this.view.querySelector("[data-show-password]")?.addEventListener("change", (event) => {
-      event.target.form.elements.password.type = event.target.checked ? "text" : "password";
+      event.target.form.querySelectorAll("[name^=password]").forEach((input) => (input.type = event.target.checked ? "text" : "password"));
     });
+    for (const again of this.view.querySelectorAll("[name=passwordAgain]")) this.comparePasswords(again);
     if (focus) this.view.querySelector("h2")?.focus();
+  }
+
+  // Says whether both passwords are the same while the second is typed. The form can't be sent until they are.
+  comparePasswords(again) {
+    const { password } = again.form.elements;
+    const answer = again.form.querySelector("[data-password-match]");
+    again.form.addEventListener("input", () => {
+      const same = password.value === again.value;
+      again.setCustomValidity(same ? "" : "The two passwords are different.");
+      answer.textContent = !again.value ? "" : same ? "The passwords match." : "The passwords don't match yet.";
+    });
   }
 
   // Runs one step at a time: the button waits, and a failure is shown in words.
@@ -59,12 +71,14 @@ export class AccountView extends Component {
     });
   }
 
-  // For a new password. The browser's password manager can suggest and save one.
+  // For a new password, typed twice to catch a slip. The browser's password manager can suggest and save one.
   newPasswordField(label = "Password") {
     return html`
       <div class="password-field">
         <label class="field"><span>${label}</span><input name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" aria-describedby="password-hint" /></label>
         <p class="account-hint" id="password-hint">At least 12 characters. A few random words work well.</p>
+        <label class="field"><span>Confirm ${label.toLowerCase()}</span><input name="passwordAgain" type="password" required maxlength="128" autocomplete="new-password" aria-describedby="password-match" /></label>
+        <p class="account-hint" id="password-match" data-password-match role="status"></p>
         ${this.showPasswordBox()}
       </div>`;
   }

@@ -17,8 +17,7 @@ import { PhotoGallery } from "./components/photo-gallery.js";
 import { ProofStrip, DestinationPills, Faq, FeaturedTrips, About, FeesNote, QuoteBlock } from "./components/home-extras.js";
 import { MonthPicker, Testimonials, NoteList, NotePage, Essentials } from "./components/explore.js";
 import { ClientPortal, PortalPreview } from "./components/client-portal.js";
-import { AccountPage } from "./components/account-page.js";
-import { SecuritySettings } from "./components/security-settings.js";
+import { SaveTrip } from "./components/save-trip.js";
 import { ContactForm } from "./components/contact-form.js";
 import { Lightbox } from "./lib/lightbox.js";
 
@@ -54,9 +53,12 @@ setStore(content);
   Essentials,
   ClientPortal,
   PortalPreview,
-  AccountPage,
-  SecuritySettings,
+  SaveTrip,
 ].forEach((C) => C.define());
 
 ContactForm.attach()?.prefillFromQuery().prepareCallTime();
 Lightbox.attach();
+
+// Only the account pages need these, so other pages don't download them.
+if (document.querySelector("gta-account")) import("./components/account-page.js").then(({ AccountPage }) => AccountPage.define());
+if (document.querySelector("gta-security")) import("./components/security-settings.js").then(({ SecuritySettings }) => SecuritySettings.define());
