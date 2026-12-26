@@ -47,7 +47,7 @@ export async function verifyOptions(request, env) {
 
 export async function verifyPassword(request, env, body) {
   const session = await requireSession(request, env);
-  await acceptPassword(env, session.user_name, body.password);
+  await acceptPassword(request, env, session.user_name, body.password);
   await markVerified(env, session);
   return json({ ok: true });
 }

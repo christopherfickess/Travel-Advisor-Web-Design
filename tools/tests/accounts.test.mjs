@@ -298,7 +298,7 @@ test("ten wrong passwords lock that username for a while, but not the other ways
   assert.equal((await post("/recover", { code: codes[0] })).status, 200);
   await env.DB.prepare("UPDATE password_tries SET started_at = started_at - 1000").run();
   assert.equal((await logIn("sam")).status, 200);
-  assert.equal((await env.DB.prepare("SELECT COUNT(*) AS count FROM password_tries").first()).count, 0);
+  assert.equal((await env.DB.prepare("SELECT COALESCE(SUM(tries), 0) AS count FROM password_tries").first()).count, 0);
 });
 
 test("a backup code leads to a new password, which signs out the other devices", async () => {
@@ -646,4 +646,53 @@ test("without a key for Resend everything but the emails works", async () => {
   assert.equal((await post("/email/send", {}, { cookie })).status, 503);
   assert.equal((await post("/password/forgot", { login: "sam" })).status, 503);
   assert.equal((await logIn("Sam")).status, 200);
+});
+
+test("with the bot check on, only a person can sign up", async (context) => {
+  assert.equal((await (await get()).json()).botCheck, undefined);
+  Object.assign(env, { TURNSTILE_SITE_KEY: "site-key", TURNSTILE_SECRET: "bot-secret", TURNSTILE_URL: "https://check.example/" });
+  let answer = { success: true, hostname: "travel.example" };
+  const asked = context.mock.method(globalThis, "fetch", async (url, { body }) => {
+    assert.equal(url, env.TURNSTILE_URL);
+    assert.equal(body.get("secret"), "bot-secret");
+    if (answer instanceof Error) throw answer;
+    return Response.json(answer);
+  });
+  context.mock.method(console, "warn", () => {});
+  context.mock.method(console, "error", () => {});
+  assert.equal((await (await get()).json()).botCheck, "site-key");
+  const attempt = async (path, botToken) => (await post(path, { username: "Sam", email: EMAIL, password: PASSWORD, botToken })).status;
+  for (const path of ["/sign-up/options", "/sign-up/password"]) {
+    for (const token of [undefined, "", { a: 1 }, "x".repeat(3000)]) assert.equal(await attempt(path, token), 400);
+    assert.equal(asked.mock.callCount(), 0);
+    for (const [refusal, status] of [[{ success: false }, 400], [{ success: true, hostname: "elsewhere.example" }, 400], [new Error("down"), 503]]) {
+      answer = refusal;
+      assert.equal(await attempt(path, "token"), status);
+    }
+    answer = { success: true, hostname: "travel.example" };
+    assert.equal(await attempt(path, "token"), 200);
+    asked.mock.resetCalls();
+  }
+  assert.equal((await logIn("Sam")).status, 200, "signing in doesn't need it");
+});
+
+test("one network can't guess on many accounts, or use up the day's emails", async (context) => {
+  const from = (address, path, body, cookie = "") => worker.fetch(new Request(`${SITE}/api/account${path}`, { method: "POST", headers: { origin: SITE, cookie, "cf-connecting-ip": address }, body: JSON.stringify(body) }), env, ctx);
+  await signUp("Sam");
+  await env.DB.prepare("DELETE FROM password_tries").run();
+  const guess = async (address, username, password = "Winter2026!!") => (await from(address, "/sign-in/password", { username, password })).status;
+  await Promise.all(Array.from({ length: 40 }, (_, i) => guess(`2001:db8:1:2::${i + 1}`, `person${i}`)));
+  assert.equal(await guess("2001:db8:1:2:aaaa:bbbb:cccc:dddd", "Sam", PASSWORD), 429, "another address in the same home network");
+  assert.equal(await guess("2001:db8:1:3::1", "Sam", PASSWORD), 200);
+
+  await env.DB.prepare("DELETE FROM email_sends").run();
+  const sent = fakeResend(context);
+  const logged = context.mock.method(console, "error", () => {});
+  for (let i = 0; i < 12; i++) assert.equal((await from("192.0.2.1", "/sign-up/password", { username: `bot${i}`, email: `bot${i}@example.com`, password: PASSWORD })).status, 200);
+  await settle();
+  assert.equal(sent.length, 10);
+  assert.equal(logged.mock.callCount(), 2);
+  await from("192.0.2.2", "/sign-up/password", { username: "human", email: EMAIL, password: PASSWORD });
+  await settle();
+  assert.equal(sent.length, 11);
 });

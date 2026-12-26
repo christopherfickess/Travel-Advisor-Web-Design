@@ -1,7 +1,7 @@
 // Emails about an account, sent with Resend: a PIN to confirm the address, a
 // link to reset the password, and alerts. Without the RESEND_API_KEY secret none
 // are sent, and everything else keeps working.
-import { ApiError, FieldError, now, randomToken, sha256 } from "./http.js";
+import { ApiError, FieldError, networkOf, now, randomToken, sha256 } from "./http.js";
 import { deviceName } from "./sessions.js";
 
 const HOUR = 3600;
@@ -9,6 +9,8 @@ const DAY = 24 * HOUR;
 const PIN_LIFETIME = HOUR / 2;
 const PIN_TRIES = 5;
 const PER_HOUR = 4;
+// PINs and reset links that one network can ask for in a day.
+const PER_NETWORK = 10;
 // Resend's free plan sends 100 emails a day. Each kind stops at its own total for the
 // day, so a flood of sign-ups can't use up what resets and alerts need.
 const DAILY_TOTAL = { confirm: 50, reset: 75, alert: 95 };
@@ -21,24 +23,25 @@ export function later(ctx, work) {
 }
 
 // Counting and checking in one statement means many at once can't slip past the limits.
-async function countSend(env, kind, to) {
+async function countSend(request, env, kind, to) {
   const time = now();
   const [, counted] = await env.DB.batch([
     env.DB.prepare("DELETE FROM email_sends WHERE sent_at <= ?").bind(time - DAY),
     env.DB.prepare(
-      `INSERT INTO email_sends (kind, address_hash, sent_at) SELECT ?1, ?2, ?3
+      `INSERT INTO email_sends (kind, address_hash, sent_at, network_hash) SELECT ?1, ?2, ?3, ?7
        WHERE (SELECT COUNT(*) FROM email_sends) < ?4
-       AND (?1 = 'alert' OR (SELECT COUNT(*) FROM email_sends WHERE address_hash = ?2 AND kind = ?1 AND sent_at > ?5) < ?6)`
-    ).bind(kind, await sha256(to.toLowerCase()), time, DAILY_TOTAL[kind], time - HOUR, PER_HOUR),
+       AND (?1 = 'alert' OR (SELECT COUNT(*) FROM email_sends WHERE address_hash = ?2 AND kind = ?1 AND sent_at > ?5) < ?6)
+       AND (?1 = 'alert' OR (SELECT COUNT(*) FROM email_sends WHERE network_hash = ?7 AND kind <> 'alert') < ?8)`
+    ).bind(kind, await sha256(to.toLowerCase()), time, DAILY_TOTAL[kind], time - HOUR, PER_HOUR, await sha256(networkOf(request)), PER_NETWORK),
   ]);
-  if (!counted.meta.changes) throw new ApiError(429, "Several emails were sent already. Look in your spam folder, or try again in an hour.");
+  if (!counted.meta.changes) throw new ApiError(429, "Several emails were sent already. Look in your spam folder, or try again later.");
 }
 
 const escapeHtml = (text) => text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
 
 // Plain words and at most one link, with the reason for the email: spam filters distrust anything else.
-async function send(env, kind, { to, subject, paragraphs, link, before }) {
-  await countSend(env, kind, to);
+async function send(request, env, kind, { to, subject, paragraphs, link, before }) {
+  await countSend(request, env, kind, to);
   await before?.();
   const ending = "This is an automatic email from Gredin Travel Advisor, a demo site. Replies to it aren't read.";
   const [first, ...rest] = paragraphs;
@@ -76,7 +79,7 @@ const hashPin = (userId, pin) => sha256(`${userId}:${pin}`);
 
 export async function sendPin(request, env, { id, name }, email) {
   const pin = newPin();
-  await send(env, "confirm", {
+  await send(request, env, "confirm", {
     to: email,
     subject: `${pin} is your PIN for Gredin Travel Advisor`,
     paragraphs: [
@@ -123,7 +126,7 @@ export async function findResetLink(env, token) {
 }
 
 export async function sendReset(request, env, { id, name, email }) {
-  await send(env, "reset", {
+  await send(request, env, "reset", {
     to: email,
     subject: "Reset your password",
     paragraphs: [
@@ -142,7 +145,7 @@ export async function sendAlert(request, env, userId, what, address) {
   const to = address ?? user?.email;
   if (!user || !to) return;
   const time = new Date().toLocaleString("en-US", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" });
-  await send(env, "alert", {
+  await send(request, env, "alert", {
     to,
     subject: what.replace(/\.$/, ""),
     paragraphs: [

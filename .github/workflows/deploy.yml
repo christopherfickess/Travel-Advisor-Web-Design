@@ -35,7 +35,7 @@ jobs:
       - run: npm run build
       - run: npm run check:fast
 
-      # Also looks up CLOUDFLARE_ACCOUNT_ID for the deploy step.
+      # Also looks up CLOUDFLARE_ACCOUNT_ID and the bot check's keys for the deploy step.
       - name: Set up Cloudflare
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
