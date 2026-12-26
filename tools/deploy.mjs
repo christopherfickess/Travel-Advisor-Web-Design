@@ -1,7 +1,7 @@
 // Deploys the site to Cloudflare. The pipeline runs this on every merge to main (see README.md).
 // First it brings the accounts database up to date with migrations/. If that fails, nothing is deployed.
 // wrangler.jsonc describes everything the deploy sets up. The things it can't hold are
-// secrets: the contact form's inbox and the key for account emails. They are passed along here.
+// secrets: the contact form's inbox, and the keys for account emails and the bot check. They are passed along here.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,7 +15,7 @@ if (migrated !== 0) {
   process.exit(migrated);
 }
 
-const secrets = Object.fromEntries(["CONTACT_TO", "RESEND_API_KEY"].map((name) => [name, process.env[name]?.trim()]).filter(([, value]) => value));
+const secrets = Object.fromEntries(["CONTACT_TO", "RESEND_API_KEY", "TURNSTILE_SITE_KEY", "TURNSTILE_SECRET"].map((name) => [name, process.env[name]?.trim()]).filter(([, value]) => value));
 if (!secrets.CONTACT_TO) console.warn("CONTACT_TO is not set. The contact form keeps the inbox from an earlier deploy, or shows an error if there was none.");
 if (!secrets.RESEND_API_KEY) console.log("::warning::RESEND_API_KEY is not set, so the site can't send account emails unless an earlier deploy had it.");
 const wranglerArguments = ["wrangler", "deploy", ...process.argv.slice(2)];

@@ -1,11 +1,13 @@
 // Usernames and passwords.
-import { ApiError, FieldError, now } from "./http.js";
+import { ApiError, FieldError, networkOf, now, sha256 } from "./http.js";
 
 const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{2,29}$/i;
 const MIN_LENGTH = 12;
 const MAX_LENGTH = 128;
 const MIN_DIFFERENT = 5;
 const MAX_TRIES = 10;
+// For guessing one common password on many accounts. Higher, because people can share a network.
+const MAX_NETWORK_TRIES = 40;
 const TRIES_WINDOW = 15 * 60;
 // Checked when there is no such account or no password on it, so that answer takes as long as any other.
 const NOBODY = "scrypt$32768$8$3$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
@@ -54,12 +56,16 @@ export async function newPassword(env, { id, name }, typed) {
 }
 
 // Counts the try before checking it, so many at once can't slip past the limit.
-async function countTry(env, username) {
+// network is counted in the same table. No username has a colon in it.
+async function countTry(env, username, network) {
   const time = now();
-  const [, counted] = await env.DB.batch([
+  const count = env.DB.prepare("INSERT INTO password_tries (username, tries, started_at) VALUES (?, 1, ?) ON CONFLICT (username) DO UPDATE SET tries = tries + 1 RETURNING tries");
+  const [, countedNetwork, counted] = await env.DB.batch([
     env.DB.prepare("DELETE FROM password_tries WHERE started_at <= ?").bind(time - TRIES_WINDOW),
-    env.DB.prepare("INSERT INTO password_tries (username, tries, started_at) VALUES (?, 1, ?) ON CONFLICT (username) DO UPDATE SET tries = tries + 1 RETURNING tries").bind(username, time),
+    count.bind(network, time),
+    count.bind(username, time),
   ]);
+  if (countedNetwork.results[0].tries > MAX_NETWORK_TRIES) throw new ApiError(429, "Too many wrong passwords from your network. Wait 15 minutes, or use a passkey or a backup code.");
   if (counted.results[0].tries > MAX_TRIES) throw new ApiError(429, "Too many wrong passwords. Wait 15 minutes, or use a passkey or a backup code.");
 }
 
@@ -80,13 +86,14 @@ export const replacePassword = (env, user, savePassword, keepSession = "") =>
   ]);
 
 // Returns the id of the user the username (or confirmed email address) and password belong to.
-export async function acceptPassword(env, typedUsername, typedPassword) {
+export async function acceptPassword(request, env, typedUsername, typedPassword) {
   const login = String(typedUsername ?? "").trim().toLowerCase().slice(0, 254);
   const password = String(typedPassword ?? "").slice(0, MAX_LENGTH + 1);
   if (!login || !password) throw new ApiError(400, "Enter your username and password.");
   // An address nobody confirmed goes through the same steps as an unknown username.
   const username = (await findUser(env, login))?.name.toLowerCase() ?? login;
-  await countTry(env, username);
+  const network = `network:${await sha256(networkOf(request))}`;
+  await countTry(env, username, network);
   const saved = await env.DB.prepare("SELECT user_id, hash FROM users JOIN passwords ON passwords.user_id = users.id WHERE lower(name) = lower(?)").bind(username).first();
   const { matches } = await askHasher(env, username, { password, stored: saved?.hash ?? NOBODY });
   if (!saved || !matches) {
@@ -94,7 +101,10 @@ export async function acceptPassword(env, typedUsername, typedPassword) {
     if (login.includes("@")) throw new ApiError(400, "That email address and password don't match an account. An address only works here once it is confirmed, so try your username.");
     throw new ApiError(400, "That username and password don't match an account. Check the spelling and caps lock.");
   }
-  await env.DB.prepare("DELETE FROM password_tries WHERE username = ?").bind(username).run();
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM password_tries WHERE username = ?").bind(username),
+    env.DB.prepare("UPDATE password_tries SET tries = tries - 1 WHERE username = ?").bind(network),
+  ]);
   return saved.user_id;
 }
 
