@@ -1,4 +1,6 @@
 import { Component, html } from "../core.js";
+import { checkFields, showFieldError, watchFields } from "../lib/field-errors.js";
+import { passwordBox, watchPasswordBoxes } from "../lib/password-box.js";
 
 // What the account pages share: one view at a time, a line for messages, and
 // buttons that wait for the server.
@@ -27,47 +29,65 @@ export class AccountView extends Component {
   show(view, { focus = true } = {}) {
     this.view.innerHTML = String(view);
     this.say("");
-    this.view.querySelector("[data-show-password]")?.addEventListener("change", (event) => {
-      event.target.form.querySelectorAll("[name^=password]").forEach((input) => (input.type = event.target.checked ? "text" : "password"));
-    });
+    watchPasswordBoxes(this.view);
+    this.view.querySelectorAll("form").forEach(watchFields);
     for (const again of this.view.querySelectorAll("[name=passwordAgain]")) this.comparePasswords(again);
     if (focus) this.view.querySelector("h2")?.focus();
   }
 
-  // Says whether both passwords are the same while the second is typed. The form can't be sent until they are.
+  // Says whether both passwords are the same while the second is typed.
   comparePasswords(again) {
     const { password } = again.form.elements;
     const answer = again.form.querySelector("[data-password-match]");
     again.form.addEventListener("input", () => {
       const same = password.value === again.value;
-      again.setCustomValidity(same ? "" : "The two passwords are different.");
       answer.textContent = !again.value ? "" : same ? "The passwords match." : "The passwords don't match yet.";
     });
   }
 
+  // Shows a failure under the field it is about, or else above the form's button.
+  sayInForm(form, { message, field }) {
+    const input = field && form.elements[field];
+    if (input) {
+      showFieldError(input, message);
+      input.focus();
+      return;
+    }
+    const line = document.createElement("p");
+    line.className = "form-error";
+    line.setAttribute("role", "alert");
+    line.textContent = message;
+    const button = form.querySelector("[type=submit]");
+    (button.closest(".account-actions") ?? button).before(line);
+  }
+
   // Runs one step at a time: the button waits, and a failure is shown in words.
-  async run(button, work) {
+  // form is the form the step belongs to, if there is one.
+  async run(button, work, form) {
     button.disabled = true;
     this.say("");
+    form?.querySelector(".form-error")?.remove();
     try {
       await work();
     } catch (error) {
-      this.say(error.message);
+      // The form is gone if the step went on to another view.
+      if (form?.isConnected) this.sayInForm(form, error);
+      else this.say(error.message);
     } finally {
       button.disabled = false;
     }
   }
 
-  onClick(action, work) {
+  onClick(action, work, form) {
     const button = this.view.querySelector(`[data-action="${action}"]`);
-    button?.addEventListener("click", () => this.run(button, work));
+    button?.addEventListener("click", () => this.run(button, work, form));
   }
 
   onSubmit(name, work) {
     const form = this.view.querySelector(`form[data-form="${name}"]`);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
-      this.run(form.querySelector("button"), () => work(form.elements));
+      if (checkFields(form.elements)) this.run(form.querySelector("[type=submit]"), () => work(form.elements), form);
     });
   }
 
@@ -75,16 +95,11 @@ export class AccountView extends Component {
   newPasswordField(label = "Password") {
     return html`
       <div class="password-field">
-        <label class="field"><span>${label}</span><input name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" aria-describedby="password-hint" /></label>
+        ${passwordBox({ label, describedBy: "password-hint" })}
         <p class="account-hint" id="password-hint">At least 12 characters. A few random words work well.</p>
-        <label class="field"><span>Confirm ${label.toLowerCase()}</span><input name="passwordAgain" type="password" required maxlength="128" autocomplete="new-password" aria-describedby="password-match" /></label>
+        ${passwordBox({ label: `Confirm ${label.toLowerCase()}`, name: "passwordAgain", describedBy: "password-match" })}
         <p class="account-hint" id="password-match" data-password-match role="status"></p>
-        ${this.showPasswordBox()}
       </div>`;
-  }
-
-  showPasswordBox() {
-    return html`<label class="account-check"><input type="checkbox" data-show-password /><span>Show password</span></label>`;
   }
 
   // Hands the visitor a file made on this page.

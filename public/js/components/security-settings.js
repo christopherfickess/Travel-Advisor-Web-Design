@@ -200,7 +200,7 @@ export class SecuritySettings extends AccountView {
           </li>
           <li>
             <form data-form="app-code">
-              <label class="field"><span>Then enter the six digits it shows</span><input name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" /></label>
+              <label class="field"><span>Then enter the six digits it shows</span><input name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" title="The code is six digits." maxlength="7" /></label>
               <div class="account-actions">
                 <button class="btn" type="submit">Turn it on</button>
                 <button class="btn btn-ghost" type="button" data-action="cancel">Cancel</button>

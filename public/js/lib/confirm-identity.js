@@ -1,5 +1,7 @@
 import { html } from "../core.js";
 import { callAccount } from "./account-api.js";
+import { checkFields, watchFields } from "./field-errors.js";
+import { passwordBox, watchPasswordBoxes } from "./password-box.js";
 import { usePasskey } from "./passkeys.js";
 
 const CANCELLED = "Nothing was changed.";
@@ -15,10 +17,10 @@ export async function confirmIdentity() {
     dialog.className = "confirm-dialog";
     dialog.setAttribute("aria-labelledby", "confirm-title");
     dialog.innerHTML = String(html`
-      <form>
+      <form data-form="confirm">
         <h2 id="confirm-title">Confirm it's you</h2>
         <p>It has been a while since you signed in.</p>
-        <label class="field"><span>Password</span><input name="password" type="password" required maxlength="128" autocomplete="current-password" /></label>
+        ${passwordBox()}
         <p class="account-status" role="status"></p>
         <div class="account-actions">
           <button class="btn btn-small" type="submit">Continue</button>
@@ -38,9 +40,13 @@ export async function confirmIdentity() {
         status.textContent = error.message;
       }
     };
-    dialog.querySelector("form").addEventListener("submit", (event) => {
+    const form = dialog.querySelector("form");
+    watchFields(form);
+    watchPasswordBoxes(form);
+    form.addEventListener("submit", (event) => {
       event.preventDefault();
-      attempt(() => callAccount("/verify/password", { password: event.target.elements.password.value }));
+      if (!checkFields(form.elements)) return;
+      attempt(() => callAccount("/verify/password", { password: form.elements.password.value }));
     });
     dialog.querySelector("[data-use-passkey]")?.addEventListener("click", () => attempt(withPasskey));
     dialog.querySelector("[data-cancel]").addEventListener("click", () => dialog.close());

@@ -36,7 +36,7 @@ async function device() {
   const fingerprint = (isUserVerified) => cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified });
   await page.goto(`${BASE}/account/`);
   const heading = (text) => page.locator(".account h2", { hasText: text }).waitFor();
-  const status = (text) => page.locator(".account-status", { hasText: text }).waitFor().catch(async () => { throw new Error(`Expected "${text}", but the page says "${await page.locator(".account-status").textContent()}"`); });
+  const status = (text) => page.locator(".account-status, .form-error, .field-error", { hasText: text }).first().waitFor().catch(async () => { throw new Error(`Expected "${text}", but the page says "${(await page.locator(".account-status, .form-error, .field-error").allTextContents()).join(" ")}"`); });
   // Every request counts towards one visitor's limit of 30 a minute, and this run is faster than any person.
   const newAddress = () => context.setExtraHTTPHeaders({ "cf-connecting-ip": `10.0.0.${++addresses}` });
   await newAddress();
@@ -69,23 +69,46 @@ try {
     const { page, heading, status } = phone;
     await page.click("text=Create an account");
     await heading("Create account");
+    // Every empty field says so, and the first one is ready to type in.
+    const errorFor = (name) => page.locator(`#sign-up-${name}-error`);
     await page.click("[data-form=sign-up] [type=submit]");
-    await page.fill("[name=username]", "Pat");
+    assert.deepEqual(await page.locator(".field-error").allTextContents(), ["Enter your username.", "Enter your email address.", "Choose a password.", "Type the password a second time."]);
+    assert.equal(await page.evaluate(() => document.activeElement.name), "username");
+    // An error follows what is typed, and goes away once it is right.
+    for (const [typed, answer] of [["pa", /at least 3/], ["pat lee", /spaces/], ["pat@home", /can't have an @/], ["-pat", /Start with/], ["p\u00e1t", /accents/]]) {
+      await page.fill("[name=username]", typed);
+      assert.match(await errorFor("username").textContent(), answer);
+    }
+    assert.match(await page.getAttribute("[name=username]", "aria-describedby"), /sign-up-username-error/);
+    await page.fill("[name=username]", "Pat ");
+    await page.click("[data-form=sign-up] [type=submit]");
+    assert.equal(await errorFor("username").count(), 0, "a space at the end is dropped");
+    assert.equal(await page.getAttribute("[name=username]", "aria-invalid"), null);
+    for (const [typed, answer] of [["pat", /needs an @/], ["pat@home", /isn't complete/]]) {
+      await page.fill("[name=email]", typed);
+      assert.match(await errorFor("email").textContent(), answer);
+    }
     await page.fill("[name=email]", "pat@example.com");
-    await page.fill("[name=password]", "pat pat pat pat");
-    await page.fill("[name=passwordAgain]", "pat pat pat pta");
-    await page.locator("[data-password-match]", { hasText: "don't match yet" }).waitFor();
+    await page.fill("[name=password]", "short");
+    assert.match(await errorFor("password").textContent(), /This has 5/);
+    await page.fill("[name=password]", "pat likes trains");
+    await page.fill("[name=passwordAgain]", "pat likes trians");
     await page.click("[data-form=sign-up] [type=submit]");
-    assert.ok(await page.locator("[name=passwordAgain]:invalid").count(), "different passwords can't be sent");
+    assert.match(await errorFor("passwordAgain").textContent(), /are different/, "different passwords can't be sent");
     assert.equal(await page.textContent(".account-status"), "");
-    await page.fill("[name=passwordAgain]", "pat pat pat pat");
+    await page.fill("[name=passwordAgain]", "pat likes trains");
     await page.locator("[data-password-match]", { hasText: "passwords match" }).waitFor();
     await page.click("[data-form=sign-up] [type=submit]");
-    await status("easy to guess");
+    await status("Don't use your username");
     await page.fill("[name=password]", PASSWORD);
     await page.fill("[name=passwordAgain]", PASSWORD);
-    await page.check("[data-show-password]");
-    for (const name of ["password", "passwordAgain"]) assert.equal(await page.getAttribute(`[name=${name}]`, "type"), "text");
+    for (const [name, label] of [["password", "Show password"], ["passwordAgain", "Show confirm password"]]) {
+      const show = page.getByRole("button", { name: label, exact: true });
+      for (const type of ["text", "password"]) {
+        await show.click();
+        assert.equal(await page.getAttribute(`[name=${name}]`, "type"), type);
+      }
+    }
     await page.fill("[name=airport]", "DEN");
     await page.click("[data-form=sign-up] [type=submit]");
     await heading("Save your recovery codes");
@@ -109,8 +132,11 @@ try {
     await status("signed out");
     await heading("Welcome");
     await page.click(".account-start a[href='#sign-in']");
-    await page.fill("[name=username]", "pat");
+    await page.fill("[name=username]", "pat@example.com");
     await page.fill("[name=password]", "not my password");
+    await page.click("[data-form=sign-in] [type=submit]");
+    await status("username, not your email");
+    await page.fill("[name=username]", "pat");
     await page.click("[data-form=sign-in] [type=submit]");
     await status("don't match");
     await page.fill("[name=password]", PASSWORD);
@@ -174,6 +200,7 @@ try {
     await page.fill("[name=email]", "sam@example.com");
     await page.click("[data-action=passkey]");
     await status("taken");
+    assert.match(await page.textContent("#sign-up-username-error"), /taken/, "the server's answer is under its field");
     await page.fill("[name=username]", "Sam");
     await page.click("[data-action=passkey]");
     await heading("Save your recovery codes");
@@ -298,7 +325,7 @@ try {
     assert.equal(await page.textContent(".trip-notes"), "<b>Louvre</b> first");
     await other.fill("[name=dates]", "May");
     await other.click("[data-form=trip-0] [type=submit]");
-    await other.locator(".account-status", { hasText: "changed or removed on another device" }).waitFor();
+    await other.locator(".form-error", { hasText: "changed or removed on another device" }).waitFor();
     assert.equal(await other.inputValue("[name=dates]"), "May", "what was typed is still there");
     await other.reload();
     await other.locator(".security-when", { hasText: "Late June" }).waitFor();

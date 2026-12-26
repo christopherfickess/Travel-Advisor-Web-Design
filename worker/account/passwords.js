@@ -1,5 +1,5 @@
 // Usernames and passwords.
-import { ApiError, now } from "./http.js";
+import { ApiError, FieldError, now } from "./http.js";
 
 const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{2,29}$/i;
 const MIN_LENGTH = 12;
@@ -20,14 +20,14 @@ async function askHasher(env, username, body) {
 
 export function checkUsername(typed) {
   const username = String(typed ?? "").trim();
-  if (!USERNAME_PATTERN.test(username)) throw new ApiError(400, "Pick a username of 3 to 30 letters, numbers, dots, dashes or underscores.");
+  if (!USERNAME_PATTERN.test(username)) throw new FieldError("username", "Pick a username of 3 to 30 letters, numbers, dots, dashes or underscores.");
   return username;
 }
 
 export async function refuseTakenUsername(env, username) {
   if (await env.DB.prepare("SELECT 1 FROM users WHERE lower(name) = lower(?)").bind(username).first()) throw usernameTaken();
 }
-const usernameTaken = () => new ApiError(400, "That username is taken. Pick another one.");
+const usernameTaken = () => new FieldError("username", "That username is taken. Pick another one.");
 
 // Runs the statements that create an account. Somebody may have taken the name since it was checked.
 export async function createUser(env, { id, name }, statements) {
@@ -41,9 +41,9 @@ export async function createUser(env, { id, name }, statements) {
 
 function checkNewPassword(value, username) {
   const password = typeof value === "string" ? value : "";
-  if (password.length < MIN_LENGTH) throw new ApiError(400, `Use at least ${MIN_LENGTH} characters. A few random words work well.`);
-  if (password.length > MAX_LENGTH) throw new ApiError(400, `Use at most ${MAX_LENGTH} characters.`);
-  if (new Set(password).size < MIN_DIFFERENT || (username.length > 2 && password.toLowerCase().includes(username.toLowerCase()))) throw new ApiError(400, "That password is easy to guess. Don't repeat characters or use your username in it.");
+  if (password.length < MIN_LENGTH) throw new FieldError("password", `Use at least ${MIN_LENGTH} characters. A few random words work well.`);
+  if (password.length > MAX_LENGTH) throw new FieldError("password", `Use at most ${MAX_LENGTH} characters.`);
+  if (new Set(password).size < MIN_DIFFERENT || (username.length > 2 && password.toLowerCase().includes(username.toLowerCase()))) throw new FieldError("password", "That password is easy to guess. Don't repeat characters or use your username in it.");
   return password;
 }
 
@@ -69,11 +69,11 @@ export async function acceptPassword(env, typedUsername, typedPassword) {
   const password = String(typedPassword ?? "").slice(0, MAX_LENGTH + 1);
   if (!username || !password) throw new ApiError(400, "Enter your username and password.");
   // No username has an @ in it.
-  if (username.includes("@")) throw new ApiError(400, "Sign in with your username, not your email address.");
+  if (username.includes("@")) throw new FieldError("username", "Sign in with your username, not your email address.");
   await countTry(env, username);
   const saved = await env.DB.prepare("SELECT user_id, hash FROM users JOIN passwords ON passwords.user_id = users.id WHERE lower(name) = lower(?)").bind(username).first();
   const { matches } = await askHasher(env, username, { password, stored: saved?.hash ?? NOBODY });
-  if (!saved || !matches) throw new ApiError(400, "That username and password don't match an account.");
+  if (!saved || !matches) throw new ApiError(400, "That username and password don't match an account. Check the spelling and caps lock.");
   await env.DB.prepare("DELETE FROM password_tries WHERE username = ?").bind(username).run();
   return saved.user_id;
 }

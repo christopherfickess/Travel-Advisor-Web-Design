@@ -14,6 +14,6 @@ export async function callAccount(path = "", body) {
   } catch {
     throw new Error(UNAVAILABLE);
   }
-  if (!response.ok) throw Object.assign(new Error(answer.error || UNAVAILABLE), { code: answer.code });
+  if (!response.ok) throw Object.assign(new Error(answer.error || UNAVAILABLE), { code: answer.code, field: answer.field });
   return answer;
 }
