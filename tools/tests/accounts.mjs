@@ -217,8 +217,19 @@ try {
   }
   {
     const { page, status } = phone;
+    // On a phone, where the button is far above the end of the page. The answer has to be in view.
+    await page.setViewportSize({ width: 390, height: 800 });
+    const inView = () => page.evaluate(() => { const { top, bottom } = document.querySelector(".account-status").getBoundingClientRect(); return top > 0 && bottom <= document.querySelector(".action-bar").getBoundingClientRect().top; });
+    await page.locator(".photo-button").scrollIntoViewIfNeeded();
+    await page.setInputFiles("[data-photo]", { name: "a.heic", mimeType: "image/heic", buffer: Buffer.from("\0\0\0\x18ftypheic") });
+    await status("HEIC format");
+    assert.ok(await inView(), "the problem is said where it can be seen");
+    // A photo too large for the first way of opening it.
+    await page.evaluate(() => { window.createImageBitmap = async () => { throw new Error("out of memory"); }; });
     await page.setInputFiles("[data-photo]", "public/img/og/paris.jpg");
     await status("Photo saved");
+    assert.ok(await inView());
+    await page.setViewportSize({ width: 1280, height: 900 });
     const loaded = () => page.waitForFunction(() => document.querySelector(".account-link .person-photo")?.naturalWidth === 256);
     await loaded();
     await page.goto(`${BASE}/packing/`);

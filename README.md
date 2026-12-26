@@ -300,7 +300,8 @@ with a pretend fingerprint reader.
 `style-src 'self'`, `font-src 'self'`): no inline scripts or styles, no
 font CDNs. City colours are therefore set from script via the CSSOM
 (`element.style.setProperty`), which the CSP allows, rather than as
-`style=""` attributes, which it blocks.
+`style=""` attributes, which it blocks. Images may also be `blob:`, which the
+profile photo needs to open very large pictures.
 
 ## Without JavaScript
 
