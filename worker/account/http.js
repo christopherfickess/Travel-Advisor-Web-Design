@@ -1,6 +1,7 @@
 // Small helpers shared by the account API: JSON replies, errors, cookies and hashing.
 
-const MAX_BODY_CHARACTERS = 20000;
+// Room for a long trip plan from the admin page, the largest thing anyone sends.
+const MAX_BODY_CHARACTERS = 100000;
 
 // Thrown anywhere in the account code to answer with a message the visitor can read.
 export class ApiError extends Error {

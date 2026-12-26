@@ -35,6 +35,7 @@ for (const page of pages) {
     const v = raw.trim();
     if (!v || /^(mailto:|tel:|sms:|data:|blob:|javascript:|https?:|\/\/)/i.test(v)) continue;
     if (tag.toLowerCase() === "link" && /rel=["']?(preconnect|dns-prefetch)/i.test(raw)) continue;
+    if (v === "/api/site.js") continue; // answered by the Worker
     linkCount++;
     const [pathPart, hash] = v.split("#");
     const [noQuery] = pathPart.split("?");

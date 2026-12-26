@@ -4158,3 +4158,200 @@ gta-save-trip {
 .bot-check {
   width: 100%;
 }
+
+/* ==========================================================
+   v2.9 - the admin page, and the trips planned on it.
+   ========================================================== */
+gta-admin,
+gta-trip {
+  display: block;
+  min-height: 70vh;
+}
+
+.site-notice {
+  padding: 0.7rem var(--gutter);
+  background: var(--saffron);
+  color: var(--ink);
+  font-size: var(--t-sm);
+  text-align: center;
+}
+
+.contact-form[hidden] {
+  display: none;
+}
+
+.contact-closed {
+  align-self: center;
+  font-size: var(--t-md);
+}
+
+.message-text {
+  white-space: pre-line;
+}
+
+.portal-head h1:focus {
+  outline: none;
+}
+
+.trip-back {
+  padding: 0.7rem max(var(--gutter), calc((100% - var(--max)) / 2));
+  font-family: var(--display);
+  font-size: var(--t-sm);
+}
+
+.trip-problem {
+  display: grid;
+  justify-items: start;
+  gap: 1.25rem;
+  padding-top: 3rem;
+}
+
+gta-trip > .account-status {
+  margin-left: var(--gutter);
+}
+
+.admin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 2rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.admin-tabs a {
+  padding: 0.6rem 0;
+  border-bottom: 3px solid transparent;
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.admin-tabs a[aria-current="page"] {
+  border-color: var(--saffron);
+}
+
+.admin-count {
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--petrol);
+  color: var(--paper);
+  font-size: 0.8rem;
+}
+
+.admin-title {
+  font-size: var(--t-xl);
+}
+
+.admin-title:focus {
+  outline: none;
+}
+
+.admin-list,
+.plan-rows {
+  display: grid;
+  gap: 1.25rem;
+  margin: 1.25rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-list:empty,
+.plan-rows:empty {
+  display: none;
+}
+
+.admin-list,
+.admin-card-head {
+  max-width: 44rem;
+}
+
+.admin-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.admin-card h3 {
+  font-size: var(--t-md);
+  overflow-wrap: anywhere;
+}
+
+.admin-card .account-details,
+.admin-card .account-actions {
+  margin-top: 1rem;
+}
+
+.booking-code.is-alone {
+  margin-left: 0;
+}
+
+.admin-boxes {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.5rem 1rem;
+  width: 100%;
+}
+
+.account .plan-form {
+  gap: 1.5rem;
+  margin: 1.5rem 0;
+}
+
+.plan-form > .portal-panel {
+  width: 100%;
+  max-width: 44rem;
+}
+
+.plan-fields {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.plan-row {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--rule);
+}
+
+.plan-form .field-row {
+  width: 100%;
+}
+
+.admin-preview-note {
+  margin-bottom: 1rem;
+}
+
+.admin-preview-note a {
+  margin-right: 1rem;
+}
+
+.admin-preview {
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.admin-preview-title {
+  font-size: var(--t-hero);
+}
+
+/* Parts the owner changed stay hidden until the new version is in, so the old one never flashes (worker/admin/settings.js). */
+[data-changing~="headline"] [data-setting="headline"],
+[data-changing~="intro"] [data-setting="intro"],
+[data-changing~="bookingClosed"] .contact-form,
+[data-changing~="aboutTitle"] gta-about,
+[data-changing~="aboutText"] gta-about,
+[data-changing~="included"] [data-from="included"],
+[data-changing~="faq"] gta-faq,
+[data-changing~="shortTripFee"] [data-from="fees"],
+[data-changing~="longTripFee"] [data-from="fees"],
+[data-changing~="hiddenGuides"] :is([data-from="destinationOrder"], [data-from="featuredTrips"], gta-proof, .foot-stops, .stop-nav),
+[data-changing~="featuredGuides"] [data-from="featuredTrips"] {
+  visibility: hidden;
+}

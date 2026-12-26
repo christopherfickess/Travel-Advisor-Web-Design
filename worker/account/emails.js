@@ -13,7 +13,7 @@ const PER_HOUR = 4;
 const PER_NETWORK = 10;
 // Resend's free plan sends 100 emails a day. Each kind stops at its own total for the
 // day, so a flood of sign-ups can't use up what resets and alerts need.
-const DAILY_TOTAL = { confirm: 50, reset: 75, alert: 95 };
+const DAILY_TOTAL = { confirm: 50, reset: 75, trip: 85, alert: 95 };
 
 export const emailIsOn = (env) => Boolean(env.RESEND_API_KEY);
 
@@ -31,7 +31,7 @@ async function countSend(request, env, kind, to) {
       `INSERT INTO email_sends (kind, address_hash, sent_at, network_hash) SELECT ?1, ?2, ?3, ?7
        WHERE (SELECT COUNT(*) FROM email_sends) < ?4
        AND (?1 = 'alert' OR (SELECT COUNT(*) FROM email_sends WHERE address_hash = ?2 AND kind = ?1 AND sent_at > ?5) < ?6)
-       AND (?1 = 'alert' OR (SELECT COUNT(*) FROM email_sends WHERE network_hash = ?7 AND kind <> 'alert') < ?8)`
+       AND (?1 IN ('alert', 'trip') OR (SELECT COUNT(*) FROM email_sends WHERE network_hash = ?7 AND kind NOT IN ('alert', 'trip')) < ?8)`
     ).bind(kind, await sha256(to.toLowerCase()), time, DAILY_TOTAL[kind], time - HOUR, PER_HOUR, await sha256(networkOf(request)), PER_NETWORK),
   ]);
   if (!counted.meta.changes) throw new ApiError(429, "Several emails were sent already. Look in your spam folder, or try again later.");
@@ -154,5 +154,17 @@ export async function sendAlert(request, env, userId, what, address) {
       "If it wasn't, change your password and choose \"Sign out everywhere\" in your security settings. If you can't get in, use \"Forgot your password\" or a backup code.",
     ],
     link: { label: "Open your security settings", url: `${new URL(request.url).origin}/account/security/` },
+  });
+}
+
+// Tells a client about their trip. what is a few words, like "Your trip plan is ready".
+export async function sendTripNews(request, env, { to, what, title, tripId }) {
+  if (!emailIsOn(env)) return;
+  const { host, origin } = new URL(request.url);
+  await send(request, env, "trip", {
+    to,
+    subject: what,
+    paragraphs: [`${what}. It is about "${title}", in your account on ${host}.`, "Sign in to see it. You can answer your advisor on the same page."],
+    link: { label: "Open your trip", url: `${origin}/account/trip/#${tripId}` },
   });
 }

@@ -20,6 +20,7 @@ import { ClientPortal, PortalPreview } from "./components/client-portal.js";
 import { SaveTrip } from "./components/save-trip.js";
 import { ContactForm } from "./components/contact-form.js";
 import { Lightbox } from "./lib/lightbox.js";
+import { loadSiteSettings } from "./lib/site-settings.js";
 
 setStore(content);
 
@@ -58,7 +59,10 @@ setStore(content);
 
 ContactForm.attach()?.prefillFromQuery().prepareCallTime();
 Lightbox.attach();
+loadSiteSettings(content);
 
 // Only the account pages need these, so other pages don't download them.
 if (document.querySelector("gta-account")) import("./components/account-page.js").then(({ AccountPage }) => AccountPage.define());
 if (document.querySelector("gta-security")) import("./components/security-settings.js").then(({ SecuritySettings }) => SecuritySettings.define());
+if (document.querySelector("gta-trip")) import("./components/trip-page.js").then(({ TripPage }) => TripPage.define());
+if (document.querySelector("gta-admin")) import("./components/admin-page.js").then(({ AdminPage }) => AdminPage.define());
