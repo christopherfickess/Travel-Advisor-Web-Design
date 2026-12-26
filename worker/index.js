@@ -3,6 +3,9 @@
 import { handleAccount } from "./account/index.js";
 import { handleContact } from "./contact.js";
 
+// Cloudflare runs this one by itself (see durable_objects in wrangler.jsonc).
+export { PasswordHasher } from "./account/hasher.js";
+
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);

@@ -44,14 +44,40 @@ async function device() {
   return { page, context, fingerprint, heading, status, newAddress, close };
 }
 
+const PASSWORD = "correct horse battery";
 try {
   const phone = await device();
   let codes;
   {
+    // The menu on a phone, signed out.
     const { page, heading } = phone;
-    await heading("Create an account");
-    await page.fill("[name=name]", "<b>Pat</b>");
-    await page.click("[data-form=sign-up] button");
+    await heading("Welcome");
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto(BASE);
+    assert.ok(await page.locator(".account-link .person-icon").isVisible(), "the person icon is at the top without opening the menu");
+    await page.click(".menu-toggle");
+    assert.deepEqual(await page.locator(".nav-account-links a").allTextContents(), ["Sign up", "Log in"]);
+    await page.click("text=Sign up");
+    await heading("Create account");
+    await page.click(".menu-toggle");
+    await page.click("text=Log in");
+    await heading("Sign in");
+    await page.setViewportSize({ width: 1280, height: 900 });
+    ok("the menu has plain sign up and log in links that open the right form");
+  }
+  {
+    const { page, heading, status } = phone;
+    await page.click("text=Create an account");
+    await heading("Create account");
+    await page.click("[data-form=sign-up] [type=submit]");
+    await page.fill("[name=username]", "Pat");
+    await page.fill("[name=password]", "pat pat pat pat");
+    await page.click("[data-form=sign-up] [type=submit]");
+    await status("easy to guess");
+    await page.fill("[name=password]", PASSWORD);
+    await page.check("[data-show-password]");
+    assert.equal(await page.getAttribute("[name=password]", "type"), "text");
+    await page.click("[data-form=sign-up] [type=submit]");
     await heading("Save your recovery codes");
     codes = await page.locator(".code-list code").allTextContents();
     assert.equal(codes.length, 10);
@@ -62,65 +88,99 @@ try {
     await heading("Save your recovery codes"); // still here: the box isn't ticked
     await page.check("[data-form=saved] input");
     await page.click("[data-form=saved] button");
-    await heading("Hello, <b>Pat</b>");
+    await heading("Hello, Pat");
     const cookies = await phone.context.cookies();
     assert.deepEqual(cookies.map((cookie) => [cookie.name, cookie.httpOnly, cookie.secure]), [["__Host-session", true, true]], "only the session cookie is left, out of reach of scripts");
-    ok("sign up with a passkey, save the recovery codes, and land in the account");
+    ok("sign up with a password, save the recovery codes, and land in the account");
   }
   {
     const { page, heading, status } = phone;
-    await page.reload();
-    await heading("Hello");
-    await page.click("[data-action=add-passkey]");
-    await status("already has a passkey");
     await page.click("[data-action=sign-out]");
     await status("signed out");
-    await page.reload();
-    await heading("Sign in");
-    await page.click("[data-action=sign-in]");
-    await heading("Hello, <b>Pat</b>");
-    ok("the session survives a reload, signing out ends it, and the passkey signs in again");
+    await heading("Welcome");
+    await page.click(".account-start a[href='#sign-in']");
+    await page.fill("[name=username]", "pat");
+    await page.fill("[name=password]", "not my password");
+    await page.click("[data-form=sign-in] [type=submit]");
+    await status("don't match");
+    await page.fill("[name=password]", PASSWORD);
+    await page.click("[data-form=sign-in] [type=submit]");
+    await heading("Hello, Pat");
+    ok("signing out and back in with the password works, and a wrong one doesn't");
   }
   {
+    const { page, status } = phone;
+    await page.setInputFiles("[data-photo]", "public/img/og/paris.jpg");
+    await status("Photo saved");
+    const loaded = () => page.waitForFunction(() => document.querySelector(".account-link .person-photo")?.naturalWidth === 256);
+    await loaded();
+    await page.goto(`${BASE}/packing/`);
+    await loaded();
+    await page.goto(`${BASE}/account/`);
+    await page.click("[data-action=remove-photo]");
+    await status("Photo removed");
+    await page.locator(".account-link .person-icon").waitFor();
+    ok("a profile photo replaces the icon on every page, and can be removed");
+  }
+  {
+    // Add a passkey, and use it from then on.
     const { page, heading, status, fingerprint } = phone;
+    await phone.newAddress();
+    await page.click("text=Security settings");
+    await heading("Passkeys");
+    await page.click("[data-action=add-passkey]");
+    await status("Passkey added");
+    await page.click("[data-action=add-passkey]");
+    await status("already has a passkey");
+    await page.click(".account-back a");
     await page.click("[data-action=sign-out]");
     await status("signed out");
+    await page.click(".account-start a[href='#sign-in']");
     await fingerprint(false);
-    await page.click("[data-action=sign-in]");
+    await page.click("[data-action=passkey]");
     await status("No passkey was used");
     await fingerprint(true);
-    await page.click("[data-action=sign-in]");
-    await heading("Hello");
-    ok("the wrong finger doesn't sign in");
+    await page.click("[data-action=passkey]");
+    await heading("Hello, Pat");
+    ok("a passkey can be added and signs in, and the wrong finger doesn't");
   }
   {
     const laptop = await device();
     const { page, heading, status } = laptop;
-    await heading("Sign in");
+    await page.click(".account-start a[href='#sign-up']");
+    await page.fill("[name=username]", "PAT");
+    await page.click("[data-action=passkey]");
+    await status("taken");
+    await page.fill("[name=username]", "Sam");
+    await page.click("[data-action=passkey]");
+    await heading("Save your recovery codes");
+    await page.goto(`${BASE}/account/`);
+    await page.click("[data-action=sign-out]");
+    await status("signed out");
+    await page.click(".account-start a[href='#sign-in']");
     await page.click("summary");
     await page.fill("[name=code]", "0000-0000-0000-0000");
     await page.click("[data-form=recover] button");
     await status("isn't right");
     await page.fill("[name=code]", codes[3].toLowerCase());
     await page.click("[data-form=recover] button");
-    await status("that code is now used up");
-    assert.match(await page.textContent(".account-facts"), /Recovery codes left\s*9/);
-    await page.click("[data-action=add-passkey]");
-    await status("You now have 2 passkeys");
-    await page.click("[data-action=sign-out]");
-    await status("signed out");
-    await page.click("[data-action=sign-in]");
-    await heading("Hello, <b>Pat</b>");
+    await heading("Choose a new password");
+    await page.fill("[name=password]", PASSWORD + " staple");
+    await page.click("[data-form=new-password] [type=submit]");
+    await status("new password is saved");
+    await heading("Hello, Pat");
     await laptop.close();
-    ok("a new device gets in with a recovery code, adds its own passkey, and signs in with it");
+    await phone.page.reload();
+    await phone.heading("Welcome");
+    ok("sign up with only a passkey works, and a recovery code resets a forgotten password and signs out other devices");
   }
   {
     // The same signed answer sent twice: the second one must fail.
-    const { page, heading, status } = phone;
-    await page.click("[data-action=sign-out]");
-    await status("signed out");
+    const { page, heading } = phone;
+    await phone.newAddress();
+    await page.click(".account-start a[href='#sign-in']");
     const sent = page.waitForRequest((request) => request.url().endsWith("/api/account/sign-in"));
-    await page.click("[data-action=sign-in]");
+    await page.click("[data-action=passkey]");
     await heading("Hello");
     const answer = (await sent).postData();
     const again = await page.evaluate(async (body) => (await fetch("/api/account/sign-in", { method: "POST", body })).status, answer);
@@ -133,7 +193,7 @@ try {
     const step = stepAt(Date.now() / 1000);
     await page.click("text=Security settings");
     await heading("Passkeys");
-    assert.equal(await page.locator("[aria-labelledby=passkeys-title] li").count(), 2);
+    assert.equal(await page.locator("[aria-labelledby=passkeys-title] li").count(), 1);
     await page.click("[data-action=app]");
     await heading("Set up your authenticator app");
     const secret = (await page.textContent(".setup-key")).replaceAll(" ", "");
@@ -143,7 +203,10 @@ try {
     await page.click(".account-back a");
     await page.click("[data-action=sign-out]");
     await status("signed out");
-    await page.click("[data-action=sign-in]");
+    await page.click(".account-start a[href='#sign-in']");
+    await page.fill("[name=username]", "Pat");
+    await page.fill("[name=password]", PASSWORD + " staple");
+    await page.click("[data-form=sign-in] [type=submit]");
     await heading("Enter your code");
     await page.fill("[name=code]", "000 000");
     await page.click("[data-form=code] [type=submit]");
@@ -151,10 +214,10 @@ try {
     await page.fill("[name=code]", await codeAt(secret, step + 1));
     await page.click("[data-form=code] [type=submit]");
     await heading("Hello");
-    ok("an authenticator app can be turned on, and is then asked for after the passkey");
+    ok("an authenticator app can be turned on, and is then asked for after the password");
   }
   {
-    // A sign-in from a while ago: the passkey is asked for again, and the change goes through.
+    // A sign-in from a while ago: the password or passkey is asked for again, and the change goes through.
     const { page, heading, status } = phone;
     await phone.newAddress();
     await page.click("text=Security settings");
@@ -164,6 +227,15 @@ try {
       refused++ ? route.continue() : route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "It has been a while", code: "verify" }) })
     );
     await page.click("[data-action=app]");
+    await page.locator(".confirm-dialog").waitFor();
+    await page.click(".confirm-dialog [data-cancel]");
+    await status("Nothing was changed");
+    refused = 0;
+    await page.click("[data-action=app]");
+    await page.fill(".confirm-dialog [name=password]", "not my password");
+    await page.click(".confirm-dialog [type=submit]");
+    await page.locator(".confirm-dialog", { hasText: "don't match" }).waitFor();
+    await page.click(".confirm-dialog [data-use-passkey]");
     await status("app is off");
     assert.equal(refused, 2);
     await page.click("[data-action=codes]");
@@ -175,11 +247,12 @@ try {
     await page.fill("[data-form=rename-0] input", "My phone");
     await page.click("[data-form=rename-0] [type=submit]");
     await status("Name saved");
-    await page.locator("summary", { hasText: "Rename or remove" }).nth(1).click();
-    await page.click("[data-action=remove-1]");
-    await status("Passkey removed");
-    assert.match(await page.textContent("[aria-labelledby=passkeys-title]"), /My phone[\s\S]*only passkey/);
-    ok("the passkey is asked for again when needed; new codes, renaming and removing work");
+    await page.click("summary:text('Change password')");
+    await page.click("[data-action=remove-password]");
+    await status("password is removed");
+    await page.locator("summary", { hasText: "Rename or remove" }).first().click();
+    assert.match(await page.textContent("[aria-labelledby=passkeys-title]"), /My phone[\s\S]*only way to sign in/);
+    ok("the password or passkey is asked for again when needed; new codes, renaming and going passkey-only work");
   }
   {
     const { page, heading, status } = phone;
@@ -191,9 +264,10 @@ try {
     await page.click("[data-form=delete] button");
     await status("is deleted");
     await page.goto(`${BASE}/account/`);
-    await page.click("[data-action=sign-in]");
-    await status("doesn't know that passkey");
+    await page.click(".account-start a[href='#sign-in']");
     await heading("Sign in");
+    await page.click("[data-action=passkey]");
+    await status("doesn't know that passkey");
     ok("the data downloads, and a deleted account can't be signed in to");
   }
   await phone.close();

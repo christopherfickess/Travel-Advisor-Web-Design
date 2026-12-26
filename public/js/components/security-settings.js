@@ -1,5 +1,8 @@
 import { html, link } from "../core.js";
-import { callAccount, callAccountVerified } from "../lib/account-api.js";
+import { callAccount } from "../lib/account-api.js";
+import { setAccountHint } from "../lib/account-hint.js";
+import { callAccountVerified } from "../lib/confirm-identity.js";
+import { createPasskey, passkeysWork } from "../lib/passkeys.js";
 import { AccountView } from "./account-view.js";
 
 const day = (seconds) => new Date(seconds * 1000).toLocaleDateString("en-US", { dateStyle: "medium" });
@@ -23,25 +26,42 @@ export class SecuritySettings extends AccountView {
   }
 
   showSignedOut() {
+    setAccountHint(null);
     this.show(
       html`
         <section class="portal-panel" aria-labelledby="signed-out-title">
           <h2 id="signed-out-title" tabindex="-1">You're signed out</h2>
           <p>Sign in to see your security settings.</p>
-          <a class="btn" href="${link("account/")}">Go to sign in</a>
+          <a class="btn" href="${link("account/#sign-in")}">Go to sign in</a>
         </section>
       `,
       { focus: false }
     );
   }
 
-  showSettings({ passkeys, sessions, recoveryCodesLeft, authenticatorOn }) {
+  showSettings({ hasPassword, passkeys, sessions, recoveryCodesLeft, authenticatorOn }) {
+    const canRemovePasskey = hasPassword || passkeys.length > 1;
     this.show(
       html`
         <div class="security-grid">
+          <section class="portal-panel" aria-labelledby="password-title">
+            <h2 id="password-title" tabindex="-1">Password</h2>
+            <p>${hasPassword ? "Changing it signs out your other devices." : "You sign in with a passkey and have no password. You can add one as another way in."}</p>
+            <details>
+              <summary>${hasPassword ? "Change password" : "Add a password"}</summary>
+              <form data-form="password">
+                ${this.newPasswordField("New password")}
+                <div class="account-actions">
+                  <button class="btn btn-small" type="submit">Save password</button>
+                  ${hasPassword && passkeys.length ? html`<button class="btn btn-small btn-ghost" type="button" data-action="remove-password">Use passkeys only</button>` : ""}
+                </div>
+              </form>
+            </details>
+          </section>
+
           <section class="portal-panel" aria-labelledby="passkeys-title">
-            <h2 id="passkeys-title" tabindex="-1">Passkeys</h2>
-            <p>Each device or password manager that can sign in. To add one, open your account on that device.</p>
+            <h2 id="passkeys-title">Passkeys</h2>
+            <p>${passkeys.length ? "Each device or password manager that can sign in without a password." : "Sign in with your fingerprint, face or screen lock instead of typing a password."}</p>
             <ul class="security-list">
               ${passkeys.map(
                 (passkey, index) => html`
@@ -54,19 +74,20 @@ export class SecuritySettings extends AccountView {
                         <label class="field"><span>Name</span><input name="label" value="${passkey.label}" required maxlength="40" autocomplete="off" /></label>
                         <div class="account-actions">
                           <button class="btn btn-small" type="submit">Save name</button>
-                          ${passkeys.length > 1 ? html`<button class="btn btn-small btn-ghost" type="button" data-action="remove-${index}">Remove this passkey</button>` : ""}
+                          ${canRemovePasskey ? html`<button class="btn btn-small btn-ghost" type="button" data-action="remove-${index}">Remove this passkey</button>` : ""}
                         </div>
-                        ${passkeys.length > 1 ? "" : html`<p class="security-when">This is your only passkey, so it can't be removed.</p>`}
+                        ${canRemovePasskey ? "" : html`<p class="security-when">This is your only way to sign in, so it can't be removed.</p>`}
                       </form>
                     </details>
                   </li>`
               )}
             </ul>
+            <button class="btn btn-small" type="button" data-action="add-passkey">Add a passkey on this device</button>
           </section>
 
           <section class="portal-panel" aria-labelledby="devices-title">
             <h2 id="devices-title">Signed-in devices</h2>
-            <p>If you don't recognize one, sign it out and check your passkeys.</p>
+            <p>If you don't recognize one, sign it out and change your password.</p>
             <ul class="security-list">
               ${sessions.map(
                 (session, index) => html`
@@ -86,15 +107,15 @@ export class SecuritySettings extends AccountView {
             <h2 id="app-title">Authenticator app</h2>
             <p>${
               authenticatorOn
-                ? "On. After your passkey, signing in also asks for a code from your app."
-                : "Off. A passkey is already two checks in one: your device, and your fingerprint or face. You can add a code from an app like Google Authenticator on top."
+                ? "On. After your password or passkey, signing in also asks for a code from your app."
+                : "Off. Turn it on to be asked for a code from an app like Google Authenticator after your password or passkey."
             }</p>
             <button class="btn btn-small${authenticatorOn ? " btn-ghost" : ""}" type="button" data-action="app">${authenticatorOn ? "Turn it off" : "Set it up"}</button>
           </section>
 
           <section class="portal-panel" aria-labelledby="recovery-title">
             <h2 id="recovery-title">Recovery codes</h2>
-            <p>${recoveryCodesLeft} of 10 left. Each one signs you in once without a passkey or app, so keep them private. Making new codes cancels the old ones.</p>
+            <p>${recoveryCodesLeft} of 10 left. Each one signs you in once without a password, passkey or app, so keep them private. Making new codes cancels the old ones.</p>
             <button class="btn btn-small" type="button" data-action="codes">Make new codes</button>
           </section>
 
@@ -116,6 +137,19 @@ export class SecuritySettings extends AccountView {
       { focus: false }
     );
 
+    this.onSubmit("password", async ({ password }) => {
+      await callAccountVerified("/password", { password: password.value });
+      await this.reload("Password saved.");
+    });
+    this.onClick("remove-password", async () => {
+      await callAccountVerified("/password/remove", {});
+      await this.reload("Your password is removed. You sign in with a passkey now.");
+    });
+    this.onClick("add-passkey", async () => {
+      if (!passkeysWork()) throw new Error("This browser can't use passkeys.");
+      await callAccountVerified("/passkeys", await createPasskey(await callAccountVerified("/passkeys/options", {})));
+      await this.reload("Passkey added. You can sign in with it from now on.");
+    });
     passkeys.forEach(({ id }, index) => {
       this.onSubmit(`rename-${index}`, async ({ label }) => {
         await callAccount("/passkeys/rename", { id, label: label.value });

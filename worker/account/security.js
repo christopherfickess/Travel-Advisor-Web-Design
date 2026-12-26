@@ -2,6 +2,8 @@
 import { authenticatorIsOn, confirmAuthenticator, removeAuthenticator, startAuthenticator } from "./authenticator.js";
 import { ApiError, clearCookie, json, tidyText } from "./http.js";
 import { acceptPasskey, askForPasskey, clearChallenge } from "./passkeys.js";
+import { acceptPassword, hasPassword, newPassword } from "./passwords.js";
+import { readPhoto } from "./photo.js";
 import { newRecoveryCodes } from "./recovery.js";
 import { endSession, findSession, markVerified, requireFreshSession, requireSession, SESSION_COOKIE } from "./sessions.js";
 
@@ -19,6 +21,7 @@ async function listAccess(env, session) {
     passkeys: passkeys.results,
     sessions: sessions.results.map((row) => ({ ...row, current: Boolean(row.current) })),
     recoveryCodesLeft: codes.results[0].count,
+    hasPassword: await hasPassword(env, session.user_id),
     authenticatorOn: await authenticatorIsOn(env, session.user_id),
   };
 }
@@ -28,11 +31,41 @@ export async function security(request, env) {
   return json(session ? { signedIn: true, ...(await listAccess(env, session)) } : { signedIn: false });
 }
 
-// Asks for the passkey again before a change that matters, when the sign-in is not recent.
+// Before a change that matters, when the sign-in is not recent, the visitor uses
+// their password or passkey again. This says which of them the account has.
 export async function verifyOptions(request, env) {
-  await requireSession(request, env);
+  const session = await requireSession(request, env);
+  const password = await hasPassword(env, session.user_id);
+  const { count } = await env.DB.prepare("SELECT COUNT(*) AS count FROM passkeys WHERE user_id = ?").bind(session.user_id).first();
+  if (!count) return json({ password, passkey: null });
   const { options, cookie } = await askForPasskey(request, env, "verify");
-  return json(options, { cookies: [cookie] });
+  return json({ password, passkey: options }, { cookies: [cookie] });
+}
+
+export async function verifyPassword(request, env, body) {
+  const session = await requireSession(request, env);
+  await acceptPassword(env, session.user_name, body.password);
+  await markVerified(env, session);
+  return json({ ok: true });
+}
+
+// Adds a password or changes it. Every other device is signed out, in case one of them is why it changed.
+export async function setPassword(request, env, body) {
+  const session = await requireFreshSession(request, env);
+  const save = await newPassword(env, { id: session.user_id, name: session.user_name }, body.password);
+  await env.DB.batch([
+    save,
+    env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?").bind(session.user_id, session.token_hash),
+    env.DB.prepare("DELETE FROM challenges WHERE user_id = ?").bind(session.user_id),
+  ]);
+  return json({ ok: true });
+}
+
+export async function removePassword(request, env) {
+  const session = await requireFreshSession(request, env);
+  const { meta } = await env.DB.prepare("DELETE FROM passwords WHERE user_id = ?1 AND EXISTS (SELECT 1 FROM passkeys WHERE user_id = ?1)").bind(session.user_id).run();
+  if (!meta.changes) throw new ApiError(400, "Add a passkey before you remove the password.");
+  return json({ ok: true });
 }
 
 export async function verify(request, env, body) {
@@ -51,11 +84,11 @@ export async function renamePasskey(request, env, body) {
   return json({ ok: true });
 }
 
-// The last passkey stays, or recovery codes would be the only way in.
+// Without a password the last passkey stays, or recovery codes would be the only way in.
 export async function removePasskey(request, env, body) {
   const session = await requireFreshSession(request, env);
-  const { meta } = await env.DB.prepare("DELETE FROM passkeys WHERE id = ?1 AND user_id = ?2 AND (SELECT COUNT(*) FROM passkeys WHERE user_id = ?2) > 1").bind(String(body.id), session.user_id).run();
-  if (!meta.changes) throw new ApiError(400, "This is the only passkey on the account. Add another one before you remove it.");
+  const { meta } = await env.DB.prepare("DELETE FROM passkeys WHERE id = ?1 AND user_id = ?2 AND ((SELECT COUNT(*) FROM passkeys WHERE user_id = ?2) > 1 OR EXISTS (SELECT 1 FROM passwords WHERE user_id = ?2))").bind(String(body.id), session.user_id).run();
+  if (!meta.changes) throw new ApiError(400, "This is the only way to sign in to the account. Add a password or another passkey first.");
   return json({ ok: true });
 }
 
@@ -103,13 +136,16 @@ export async function turnOffAuthenticator(request, env) {
 export async function downloadData(request, env) {
   const session = await requireSession(request, env);
   const access = await listAccess(env, session);
+  const photo = await readPhoto(env, session.user_id);
   const asDate = (seconds) => new Date(seconds * 1000).toISOString();
   const withDates = ({ id, current, createdAt, lastUsedAt, lastSeenAt, ...rest }) => ({ ...rest, created: asDate(createdAt), lastUsed: asDate(lastUsedAt ?? lastSeenAt) });
   return json({
-    name: session.user_name,
+    username: session.user_name,
+    photo: photo ? `data:${photo.type};base64,${Buffer.from(photo.data).toString("base64")}` : null,
     created: asDate(session.user_created_at),
     passkeys: access.passkeys.map(withDates),
     signedInDevices: access.sessions.map(withDates),
+    hasPassword: access.hasPassword,
     unusedRecoveryCodes: access.recoveryCodesLeft,
     authenticatorApp: access.authenticatorOn,
   });

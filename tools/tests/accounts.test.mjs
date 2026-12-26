@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
 import { getPlatformProxy } from "wrangler";
 import { codeAt, stepAt, toBase32 } from "../../worker/account/authenticator.js";
+import { hashPassword, PasswordHasher, passwordMatches } from "../../worker/account/hasher.js";
 import { newRecoveryCodes, normalizeCode } from "../../worker/account/recovery.js";
 import { waitForCode } from "../../worker/account/passkeys.js";
 import { deviceName } from "../../worker/account/sessions.js";
@@ -32,8 +33,9 @@ after(async () => {
 
 // Every test starts with one account, "Pat", that has recovery codes.
 beforeEach(async () => {
-  env = { DB: platform.env.DB, ACCOUNT_RATE_LIMIT: { limit: async () => ({ success: true }) } };
-  await env.DB.prepare("DELETE FROM users").run();
+  const hasher = new PasswordHasher();
+  env = { DB: platform.env.DB, PASSWORD_HASHER: { idFromName: (name) => name, get: () => ({ fetch: (url, options) => hasher.fetch(new Request(url, options)) }) }, ACCOUNT_RATE_LIMIT: { limit: async () => ({ success: true }) } };
+  await env.DB.batch([env.DB.prepare("DELETE FROM users"), env.DB.prepare("DELETE FROM password_tries")]);
   await env.DB.prepare("INSERT INTO users (id, name, created_at) VALUES ('pat', 'Pat', 1)").run();
   const made = await newRecoveryCodes(env, "pat");
   await env.DB.batch(made.inserts);
@@ -107,12 +109,14 @@ test("a passkey answer without a waiting challenge is refused", async () => {
   assert.equal((await post("/sign-up", { id: "x" }, { cookie: cookieOf(asked) })).status, 400, "a sign-in challenge can't be used to sign up");
 });
 
-test("names are tidied, and empty or long ones are refused", async () => {
-  const options = await (await post("/sign-up/options", { name: "  Sam \n Lee " })).json();
-  assert.equal(options.user.name, "Sam Lee");
+test("usernames are simple, and nobody can take somebody else's", async () => {
+  const options = await (await post("/sign-up/options", { username: " Sam.Lee " })).json();
+  assert.equal(options.user.name, "Sam.Lee");
   assert.equal(options.authenticatorSelection.userVerification, "required");
-  assert.equal((await post("/sign-up/options", { name: "  " })).status, 400);
-  assert.equal((await post("/sign-up/options", { name: "x".repeat(41) })).status, 400);
+  for (const username of ["", "ab", "x".repeat(31), "Sam Lee", "<b>Sam</b>", "-sam", "pat", "PAT"]) {
+    assert.equal((await post("/sign-up/options", { username })).status, 400, username);
+    assert.equal((await post("/sign-up/password", { username, password: "correct horse battery" })).status, 400, username);
+  }
 });
 
 test("other sites, floods, unknown paths and unreadable requests are refused", async () => {
@@ -186,7 +190,7 @@ test("the code step allows five tries, and no code twice", async () => {
 test("every change that matters needs a recent sign-in", async () => {
   const cookie = await signIn();
   await env.DB.prepare("UPDATE sessions SET verified_at = verified_at - 3600").run();
-  for (const path of ["/passkeys/remove", "/recovery-codes", "/authenticator/setup", "/authenticator/turn-on", "/authenticator/turn-off", "/delete"]) {
+  for (const path of ["/password", "/password/remove", "/passkeys/remove", "/recovery-codes", "/authenticator/setup", "/authenticator/turn-on", "/authenticator/turn-off", "/delete"]) {
     const response = await post(path, {}, { cookie });
     assert.equal(response.status, 403, path);
     assert.equal((await response.json()).code, "verify", path);
@@ -236,9 +240,128 @@ test("the data download has no secrets, and deleting the account leaves nothing"
   const cookie = await signIn();
   const { secret } = await (await post("/authenticator/setup", {}, { cookie })).json();
   const text = await (await worker.fetch(new Request(`${SITE}/api/account/data`, { headers: { cookie } }), env)).text();
-  assert.equal(JSON.parse(text).name, "Pat");
+  assert.equal(JSON.parse(text).username, "Pat");
   assert.equal(JSON.parse(text).passkeys.length, 1);
   assert.ok(!text.includes(secret) && !text.includes("hash") && !text.includes("public_key"));
   assert.equal((await post("/delete", {}, { cookie })).status, 200);
-  for (const table of ["users", "passkeys", "sessions", "recovery_codes", "authenticators"]) assert.equal((await env.DB.prepare(`SELECT COUNT(*) AS count FROM ${table}`).first()).count, 0, table);
+  for (const table of ["users", "passwords", "photos", "passkeys", "sessions", "recovery_codes", "authenticators"]) assert.equal((await env.DB.prepare(`SELECT COUNT(*) AS count FROM ${table}`).first()).count, 0, table);
+});
+
+// ---------- passwords ----------
+const PASSWORD = "correct horse battery";
+const signUp = (username, password = PASSWORD) => post("/sign-up/password", { username, password });
+const logIn = (username, password = PASSWORD) => post("/sign-in/password", { username, password });
+
+test("password hashes are salted, slow settings are stored with them, and they check", () => {
+  const [one, two] = [hashPassword(PASSWORD), hashPassword(PASSWORD)];
+  assert.notEqual(one, two);
+  assert.match(one, /^scrypt\$32768\$8\$3\$/);
+  assert.ok(passwordMatches(PASSWORD, one));
+  assert.ok(!passwordMatches(PASSWORD + "x", one));
+});
+
+test("sign up and in with a password, in any letter case for the username", async () => {
+  const response = await signUp("Sam");
+  assert.equal((await response.json()).recoveryCodes.length, 10);
+  assert.equal((await (await get(cookieOf(response))).json()).hasPassword, true);
+  assert.equal((await (await get(cookieOf(await logIn("sAM")))).json()).name, "Sam");
+  const stored = JSON.stringify((await env.DB.prepare("SELECT * FROM passwords").all()).results);
+  assert.ok(!stored.includes(PASSWORD));
+});
+
+test("weak passwords are refused", async () => {
+  for (const password of ["short", "aaaaaaaaaaaaaaaa", "samuel-samuel-1", "x".repeat(129), undefined, { a: 1 }]) assert.equal((await signUp("samuel", password === undefined ? null : password)).status, 400, String(password));
+});
+
+test("a wrong password, an unknown username and an account without a password look the same", async () => {
+  await signUp("Sam");
+  const answers = [await logIn("sam", "wrong password"), await logIn("nobody"), await logIn("pat")];
+  assert.deepEqual(answers.map((answer) => answer.status), [400, 400, 400]);
+  assert.equal(new Set(await Promise.all(answers.map((answer) => answer.text()))).size, 1);
+});
+
+test("ten wrong passwords lock that username for a while, but not the other ways in", async () => {
+  await signUp("Sam");
+  await env.DB.prepare("INSERT INTO password_tries (username, tries, started_at) VALUES ('sam', 9, unixepoch())").run();
+  assert.equal((await logIn("sam", "wrong password")).status, 400);
+  assert.equal((await logIn("sam")).status, 429, "even the right one has to wait");
+  assert.equal((await post("/recover", { code: codes[0] })).status, 200);
+  await env.DB.prepare("UPDATE password_tries SET started_at = started_at - 1000").run();
+  assert.equal((await logIn("sam")).status, 200);
+  assert.equal((await env.DB.prepare("SELECT COUNT(*) AS count FROM password_tries").first()).count, 0);
+});
+
+test("a recovery code leads to a new password, which signs out the other devices", async () => {
+  const other = await signIn();
+  const cookie = cookieOf(await post("/recover", { code: codes[1] }));
+  assert.equal((await post("/password", { password: PASSWORD }, { cookie })).status, 200);
+  assert.equal((await (await get(other)).json()).signedIn, false);
+  assert.equal((await (await get(cookie)).json()).signedIn, true);
+  assert.equal((await logIn("pat")).status, 200);
+});
+
+test("an old sign-in is confirmed with the password", async () => {
+  const cookie = cookieOf(await signUp("Sam"));
+  await env.DB.prepare("UPDATE sessions SET verified_at = 1").run();
+  assert.deepEqual(await (await post("/verify/options", {}, { cookie })).json(), { password: true, passkey: null });
+  assert.equal((await post("/verify/password", { password: "wrong password" }, { cookie })).status, 400);
+  assert.equal((await post("/recovery-codes", {}, { cookie })).status, 403);
+  assert.equal((await post("/verify/password", { password: PASSWORD }, { cookie })).status, 200);
+  assert.equal((await post("/recovery-codes", {}, { cookie })).status, 200);
+});
+
+test("one way to sign in always stays", async () => {
+  const cookie = cookieOf(await signUp("Sam"));
+  const { id } = await env.DB.prepare("SELECT id FROM users WHERE name = 'Sam'").first();
+  assert.equal((await post("/password/remove", {}, { cookie })).status, 400);
+  await addPasskey("sam-1", id);
+  assert.equal((await post("/password/remove", {}, { cookie })).status, 200);
+  assert.equal((await post("/passkeys/remove", { id: "sam-1" }, { cookie })).status, 400);
+  await post("/password", { password: PASSWORD }, { cookie });
+  assert.equal((await post("/passkeys/remove", { id: "sam-1" }, { cookie })).status, 200);
+});
+
+test("the authenticator app is also asked for after a password", async () => {
+  const cookie = cookieOf(await signUp("Sam"));
+  const { secret } = await (await post("/authenticator/setup", {}, { cookie })).json();
+  await post("/authenticator/turn-on", { code: await currentCode(secret) }, { cookie });
+  const response = await logIn("sam");
+  assert.deepEqual(await response.json(), { needsCode: true });
+  assert.equal((await (await get(cookieOf(response))).json()).signedIn, false);
+});
+
+// ---------- profile photo ----------
+test("a photo is only shown to its owner, and only real, small JPEGs are kept", async () => {
+  const cookie = await signIn();
+  const send = (bytes, as = cookie) => worker.fetch(new Request(`${SITE}/api/account/photo`, { method: "POST", headers: { origin: SITE, cookie: as }, body: new Uint8Array(bytes) }), env);
+  const load = (as) => worker.fetch(new Request(`${SITE}/api/account/photo`, { headers: { cookie: as } }), env);
+  const jpeg = [0xff, 0xd8, 0xff, 0xe0, 1, 2, 3];
+  assert.equal((await send([...new TextEncoder().encode("<svg onload=alert(1)>")])).status, 400);
+  assert.equal((await send([...jpeg, ...new Array(100_000).fill(0)])).status, 413);
+  assert.equal((await send(jpeg, "")).status, 401);
+  assert.equal((await load(cookie)).status, 404);
+  assert.equal((await send(jpeg)).status, 200);
+  const photo = await load(cookie);
+  assert.equal(photo.headers.get("content-type"), "image/jpeg");
+  assert.match(photo.headers.get("cache-control"), /private/);
+  assert.deepEqual([...new Uint8Array(await photo.arrayBuffer())], jpeg);
+  assert.equal((await load("")).status, 401);
+  assert.equal((await load(cookieOf(await signUp("Sam")))).status, 404);
+  await post("/photo/remove", {}, { cookie });
+  assert.equal((await (await get(cookie)).json()).photo, null);
+});
+
+test("accounts from before usernames keep their name, and doubles get a different one", async () => {
+  const old = await getPlatformProxy({ persist: false, remoteBindings: false });
+  try {
+    const run = (file) => old.env.DB.batch(readFileSync(join("migrations", file), "utf8").replace(/^--.*$/gm, "").split(";").map((text) => text.trim()).filter(Boolean).map((text) => old.env.DB.prepare(text)));
+    await run("0001_accounts.sql");
+    await run("0002_security_settings.sql");
+    await old.env.DB.prepare("INSERT INTO users (id, name, created_at) VALUES ('aaaa1', 'Pat Lee', 1), ('bbbb2', 'pat lee', 2), ('cccc3', 'Sam', 3)").run();
+    await run("0003_passwords_and_photos.sql");
+    const { results } = await old.env.DB.prepare("SELECT name FROM users ORDER BY id").all();
+    assert.deepEqual(results.map((row) => row.name), ["Pat Lee", "pat lee-bbbb", "Sam"]);
+  } finally {
+    await old.dispose();
+  }
 });

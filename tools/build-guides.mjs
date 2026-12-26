@@ -232,11 +232,11 @@ await writeFile(
   page({
     depth: 1,
     title: `Your account | ${site.name}`,
-    description: "Sign in with a passkey, or create a demo account.",
+    description: "Sign in, or create a demo account.",
     themeColor: "#14262E",
     path: "account/",
     indexed: false,
-    main: `    <p class="portal-demo"><strong>Demo accounts only.</strong> Use a made-up name, and don't enter real personal details.</p>
+    main: `    <p class="portal-demo"><strong>Demo accounts only.</strong> Use a made-up username, a password you use nowhere else, and no real personal details.</p>
     <section class="page-head is-plain">
       <h1>Your account</h1>
     </section>
@@ -253,7 +253,7 @@ await writeFile(
   page({
     depth: 2,
     title: `Security settings | ${site.name}`,
-    description: "Passkeys, signed-in devices, two-step sign-in, and your data.",
+    description: "Password, passkeys, signed-in devices, two-step sign-in, and your data.",
     themeColor: "#14262E",
     path: "account/security/",
     indexed: false,

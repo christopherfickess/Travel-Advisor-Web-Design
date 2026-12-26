@@ -27,6 +27,9 @@ export class AccountView extends Component {
   show(view, { focus = true } = {}) {
     this.view.innerHTML = String(view);
     this.say("");
+    this.view.querySelector("[data-show-password]")?.addEventListener("change", (event) => {
+      event.target.form.elements.password.type = event.target.checked ? "text" : "password";
+    });
     if (focus) this.view.querySelector("h2")?.focus();
   }
 
@@ -56,6 +59,20 @@ export class AccountView extends Component {
     });
   }
 
+  // For a new password. The browser's password manager can suggest and save one.
+  newPasswordField(label = "Password") {
+    return html`
+      <div class="password-field">
+        <label class="field"><span>${label}</span><input name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" aria-describedby="password-hint" /></label>
+        <p class="account-hint" id="password-hint">At least 12 characters. A few random words work well.</p>
+        ${this.showPasswordBox()}
+      </div>`;
+  }
+
+  showPasswordBox() {
+    return html`<label class="account-check"><input type="checkbox" data-show-password /><span>Show password</span></label>`;
+  }
+
   // Hands the visitor a file made on this page.
   save(name, type, text) {
     const file = document.createElement("a");
@@ -70,7 +87,7 @@ export class AccountView extends Component {
     this.show(html`
       <section class="portal-panel account-codes" aria-labelledby="codes-title">
         <h2 id="codes-title" tabindex="-1">Save your recovery codes</h2>
-        <p>If you lose this device, one of these codes signs you in. Each works once. They won't be shown again, so keep them somewhere safe that isn't only on this device.</p>
+        <p>If you forget your password or lose your device, one of these codes signs you in. Each works once. They won't be shown again, so keep them somewhere safe that isn't only on this device.</p>
         <ol class="code-list">${codes.map((code) => html`<li><code>${code}</code></li>`)}</ol>
         <div class="account-actions">
           <button class="btn btn-small btn-ghost" type="button" data-action="copy">Copy</button>

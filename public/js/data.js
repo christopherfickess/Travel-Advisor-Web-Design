@@ -39,7 +39,7 @@ export const content = {
       { label: "Questions", href: "#faq" },
       { label: "Field notes", href: "field-notes/" },
     ],
-    account: { label: "Your account", href: "account/" },
+    account: { label: "Your account", href: "account/", signUp: "Sign up", logIn: "Log in" },
     cta: { label: "Book a call", href: "#contact" },
     // The fixed bar at the bottom of phone screens. To offer calling or
     // texting, add { label: "Call", href: "tel:+15555550100" } and
@@ -135,8 +135,8 @@ export const content = {
     { term: "What the form collects", text: "Your name, your email address, and whatever you choose to tell us about the trip." },
     { term: "Where it goes", text: "The form sends one email to our inbox. The website keeps no copy. The email stays in the inbox until it is deleted." },
     { term: "What it is used for", text: "Answering you and planning your trip. It is not sold, and it is not used for a mailing list." },
-    { term: "Demo accounts", text: "An account is for trying the site out, so please don't enter real personal details. It holds the name you pick, the public half of each passkey, scrambled copies of your recovery codes, the secret for your authenticator app if you turn one on, and the browser and time of each sign-in. Your fingerprint or face stays on your device and is never sent to us." },
-    { term: "Cookies and tracking", text: "Signing in sets one cookie that keeps you signed in for up to 30 days, and a second one for a few minutes while your passkey is checked. Without an account, this site's own pages set no cookies. There are no ads or tracking scripts." },
+    { term: "Demo accounts", text: "An account is for trying the site out, so please don't enter real personal details. It holds your username, a scrambled copy of your password that can't be turned back, the public half of each passkey, a small profile photo if you add one, scrambled copies of your recovery codes, the secret for your authenticator app if you turn one on, and the browser and time of each sign-in. Your fingerprint or face stays on your device and is never sent to us." },
+    { term: "Cookies and tracking", text: "Signing in sets one cookie that keeps you signed in for up to 30 days, and a second one for a few minutes while your sign-in is checked. Your browser also remembers that you are signed in, to show your photo at the top of the page. Without an account, this site's own pages set no cookies. There are no ads or tracking scripts." },
     { term: "Who runs the website", text: "Cloudflare hosts the site, stores the demo accounts, and delivers the form's email. Like any host, it handles technical details such as your IP address to serve pages and block abuse, and it may set a security cookie." },
     { term: "Seeing or deleting your details", text: "For an account, the security settings have a button to download your data and one to delete the account at once. For the contact form, send a message through the contact form from the same email address, and ask for a copy or for your messages to be deleted." },
   ],
