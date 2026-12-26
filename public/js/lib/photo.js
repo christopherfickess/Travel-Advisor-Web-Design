@@ -36,6 +36,13 @@ export class Photo {
     return html`<img class="${className}"${open}${key} src="${this.src}" srcset="${this.srcset}" sizes="${sizes}" width="${d.width}" height="${d.height}" alt="${d.alt}"${d.position ? html` data-position="${d.position}"` : ""} ${eager ? html`fetchpriority="high"` : html`loading="lazy"`} decoding="async" />`;
   }
 
+  // A photo behind text (see "photo backdrops" in the CSS). It is decoration,
+  // so it has an empty alt. name picks the crop rule for a shared backdrop.
+  backdrop(name = "") {
+    const d = this.data;
+    return html`<img class="backdrop" data-backdrop="${name}" src="${this.src}" srcset="${this.srcset}" sizes="100vw" width="${d.width}" height="${d.height}" alt=""${d.position ? html` data-position="${d.position}"` : ""} loading="lazy" decoding="async" />`;
+  }
+
   // object-position has to be set through the CSSOM: the site's CSP blocks
   // style="" attributes in markup.
   static applyPositions(root) {

@@ -13,7 +13,7 @@ import { siteOrigin as origin } from "./lib/site-origin.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "public");
 const { content } = await import(join(root, "js", "data.js"));
-const { site, destinations, destinationOrder, notes } = content;
+const { site, destinations, destinationOrder, notes, backdrops } = content;
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
@@ -35,6 +35,15 @@ function ogTags({ title, description, path, image }) {
     `<meta name="twitter:description" content="${esc(description)}" />`,
     `<meta name="twitter:image" content="${esc(img)}" />`,
   ].join("\n  ");
+}
+
+// A scenic photo behind a header or band. It is written into the HTML, so it
+// shows without waiting for a script. eager is for the one at the top of a page.
+function backdrop(name, { eager = false } = {}) {
+  const { file, width, height } = backdrops[name];
+  const url = (w) => `${site.base}${file}-${w}.webp`;
+  const srcset = [640, 960, 1600].map((w) => `${url(w)} ${Math.min(w, width)}w`).join(", ");
+  return `<img class="backdrop" data-backdrop="${esc(name)}" src="${esc(url(960))}" srcset="${esc(srcset)}" sizes="100vw" width="${width}" height="${height}" alt="" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" />`;
 }
 
 // The hero photo is put on the page by a script, so the browser would only find it late (a 5 s largest paint on a throttled phone).
@@ -94,7 +103,8 @@ await writeFile(
     description: `Travel guides to ${destinationOrder.map((s) => destinations[s].name).join(", ")}.`,
     themeColor: "#14262E",
     path: "destinations/",
-    main: `    <section class="page-head">
+    main: `    <section class="page-head has-backdrop">
+      ${backdrop("destinations", { eager: true })}
       <h1>Destinations</h1>
       <p>Guides to the places Gredin plans trips to most: when to go, where to stay, how to get around, and a sample plan for each.</p>
     </section>
@@ -149,7 +159,8 @@ await writeFile(
     description: "Short, checked notes on getting around: tickets, trains, and taxis.",
     themeColor: "#14262E",
     path: "field-notes/",
-    main: `    <section class="page-head">
+    main: `    <section class="page-head has-backdrop">
+      ${backdrop("field-notes", { eager: true })}
       <h1>Field notes</h1>
       <p>Short notes on the practical parts of a trip: what to book ahead, how to get from the airport, what a ride costs.</p>
     </section>
@@ -186,7 +197,8 @@ await writeFile(
     description: "What to pack, how to handle money and data, and how to choose an airline.",
     themeColor: "#14262E",
     path: "packing/",
-    main: `    <section class="page-head">
+    main: `    <section class="page-head has-backdrop">
+      ${backdrop("packing", { eager: true })}
       <h1>Travel essentials</h1>
       <p>What to pack and how to choose a flight, for every guide on this site.</p>
     </section>
@@ -196,11 +208,13 @@ await writeFile(
   })
 );
 
-// Keep the hand-written home page's link-preview tags in step.
+// Keep the hand-written home page's link-preview tags and backdrop photos in step.
 const homePath = join(root, "index.html");
 const home = await readFile(homePath, "utf8");
 const homeTags = ogTags({ title: `${site.name} | Trips planned by a person`, description: "Gredin Travel Advisor plans your trip day by day, books it, and stays on call while you travel.", path: "", image: "img/og/home.jpg" });
-const nextHome = home.replace(/<!-- og:start -->[\s\S]*?<!-- og:end -->/, `<!-- og:start -->\n  ${homeTags}\n  <!-- og:end -->`);
+const nextHome = home
+  .replace(/<img class="backdrop" data-backdrop="([\w-]+)"[^>]*>/g, (_, name) => backdrop(name, { eager: name === "home" }))
+  .replace(/<!-- og:start -->[\s\S]*?<!-- og:end -->/, `<!-- og:start -->\n  ${homeTags}\n  <!-- og:end -->`);
 if (nextHome !== home) await writeFile(homePath, nextHome);
 
 console.log(`build-guides: wrote destinations index, ${destinationOrder.length} guides, ${notes.length} field notes`);

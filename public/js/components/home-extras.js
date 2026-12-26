@@ -1,4 +1,5 @@
 import { Component, html, link, resolve } from "../core.js";
+import { Photo } from "../lib/photo.js";
 
 // <gta-proof data-from="proof">
 // A strip of figures counted from the guides themselves.
@@ -80,7 +81,8 @@ export class QuoteBlock extends Component {
 
   render(quote) {
     return html`
-      <div class="quote-block">
+      <div class="quote-block has-backdrop">
+        ${new Photo(resolve("backdrops.quote")).backdrop("quote")}
         <div>
           <h2>${quote.title}</h2>
           <ul class="quote-points">

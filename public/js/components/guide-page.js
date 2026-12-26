@@ -12,6 +12,8 @@ export class GuidePage extends Component {
     const path = this.dataset.from;
     const slug = this.dataset.slug;
     const plan = planHref(place);
+    // The closing call to action sits on the last header photo.
+    const ctaPhoto = place.scenes?.at(-1) || place.photo;
 
     // Three header styles, picked from the data: a photo slideshow
     // (scenes), colour + one photo side by side (photo), or colour only.
@@ -112,7 +114,8 @@ export class GuidePage extends Component {
             </section>`
           : ""}
 
-        <section class="guide-cta" aria-labelledby="cta-title">
+        <section class="guide-cta${ctaPhoto ? " has-backdrop" : ""}" aria-labelledby="cta-title">
+          ${ctaPhoto ? new Photo(ctaPhoto).backdrop() : ""}
           <h2 id="cta-title">Want this trip planned for you?</h2>
           <p>Gredin builds the day-by-day plan, books it, and stays on call while you're in ${place.name}.</p>
           <a class="btn" href="${plan}">Plan a trip to ${place.name}</a>
