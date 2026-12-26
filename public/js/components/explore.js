@@ -12,7 +12,7 @@ export class MonthPicker extends Component {
       <div class="months" role="group" aria-label="Month of travel">
         ${MONTHS.map((short, i) => html`<button type="button" class="month" data-month="${i}" aria-pressed="false">${short}</button>`)}
       </div>
-      <div class="month-results" aria-live="polite"></div>
+      <div class="month-results" aria-live="polite">${this.monthResults(new Date().getMonth())}</div>
     `;
   }
 
@@ -27,17 +27,21 @@ export class MonthPicker extends Component {
 
   show(month) {
     this.querySelectorAll(".month").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.month) === month)));
+    this.results.innerHTML = String(this.monthResults(month));
+  }
+
+  monthResults(month) {
     const places = resolve("destinations");
     const rated = this.data.map((slug) => ({ slug, place: places[slug], rating: new Seasons(places[slug].seasons).ratings[month] }));
     const best = rated.filter((r) => r.rating === 2);
     const good = rated.filter((r) => r.rating === 1);
     const item = (r) => html`<li><a href="${link(`destinations/${r.slug}/`)}"><span class="month-city">${r.place.name}</span><span class="month-where">${r.place.country}</span></a></li>`;
-    this.results.innerHTML = String(html`
+    return html`
       <h3 class="month-title">In ${MONTH_NAMES[month]}</h3>
       ${best.length ? html`<p class="month-label">Best</p><ul class="month-list">${best.map(item)}</ul>` : ""}
       ${good.length ? html`<p class="month-label">Also good</p><ul class="month-list is-quiet">${good.map(item)}</ul>` : ""}
       ${!best.length && !good.length ? html`<p class="month-none">Nothing is in season in ${MONTH_NAMES[month]}. Try a neighbouring month.</p>` : ""}
-    `);
+    `;
   }
 }
 
@@ -58,7 +62,7 @@ export class Testimonials extends Component {
   }
 
   afterRender() {
-    if (!this.data.length) this.closest("section")?.setAttribute("hidden", "");
+    this.closest("section")?.toggleAttribute("hidden", !this.data.length);
   }
 }
 

@@ -29,6 +29,7 @@ export class SiteHeader extends Component {
     `;
   }
 
+  // accountHint() is always empty in the build, so afterRender() updates this.
   accountPicture() {
     const photo = accountHint()?.photo;
     return photo ? profilePhoto(photo) : personIcon;
@@ -65,10 +66,14 @@ export class SiteHeader extends Component {
     this.toggleButton = this.querySelector(".menu-toggle");
     this.toggleButton.addEventListener("click", () => this.toggle());
     document.addEventListener("account-hint", () => this.updateAccount());
-    this.watchPhoto();
+    if (accountHint()) this.updateAccount();
     // Picking a link or pressing Escape closes the menu again.
     this.querySelector(".site-nav").addEventListener("click", (e) => {
       if (e.target.closest("a")) this.close();
+    });
+    // Turning a tablet can bring back the full menu bar, which has nothing to close.
+    window.addEventListener("resize", () => {
+      if (this.isOpen && !this.toggleButton.offsetWidth) this.close();
     });
     this.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && this.isOpen) {
@@ -88,13 +93,20 @@ export class SiteHeader extends Component {
     this.style.setProperty("--head-h", `${this.offsetHeight}px`);
     this.classList.add("is-open");
     document.body.classList.add("menu-open");
+    this.coverPage(true);
     this.toggleButton.setAttribute("aria-expanded", "true");
   }
 
   close() {
     this.classList.remove("is-open");
     document.body.classList.remove("menu-open");
+    this.coverPage(false);
     this.toggleButton.setAttribute("aria-expanded", "false");
+  }
+
+  // Keeps the keyboard and screen readers out of the page behind the open menu.
+  coverPage(covered) {
+    document.querySelectorAll("main, gta-footer").forEach((part) => (part.inert = covered));
   }
 
   toggle() {

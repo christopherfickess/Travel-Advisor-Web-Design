@@ -1,4 +1,4 @@
-// Lighthouse (mobile) for one page of each kind (see tools/quality/site.mjs), served from public/ over HTTP/2 with the real
+// Lighthouse (mobile) for one page of each kind (see tools/quality/site.mjs), served from dist/ over HTTP/2 with the real
 // security headers. Fails if a score drops under its minimum. Writes lighthouse.json for the report artifact.
 //   node tools/quality/lighthouse.mjs            (needs `npm run build` first)
 import { spawn, execFileSync } from "node:child_process";

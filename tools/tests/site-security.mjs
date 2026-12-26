@@ -1,4 +1,4 @@
-// Scans the published pages (public/) for things that break the site's Content-Security-Policy or leak:
+// Scans the published pages (dist/) for things that break the site's Content-Security-Policy or leak:
 // inline scripts and handlers, javascript: links, plain-http resources, links that open a new tab without rel="noopener",
 // forms that post to another site, published source maps and secrets.
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { allPages } from "../quality/site.mjs";
 import { findSecrets } from "../lib/secrets.mjs";
 
-const ROOT = resolve(process.env.SITE_ROOT || "public");
+const ROOT = resolve(process.env.SITE_ROOT || "dist");
 if (!existsSync(join(ROOT, "index.html"))) { console.error(`${ROOT} has no index.html, so there is no site to check.`); process.exit(2); }
 const problems = [];
 const add = (page, msg) => problems.push(`${page}: ${msg}`);
