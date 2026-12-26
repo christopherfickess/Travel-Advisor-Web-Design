@@ -88,7 +88,7 @@ try {
   }
   // ---------- daily costs in local money ----------
   {
-    const costs = { london: ["£189", "$241"], paris: ["€234", "$250"], valencia: ["€153", "$163"], curacao: ["XCG 594", "$332"], antigua: ["EC$1,096", "$406"], seattle: ["$205"] };
+    const costs = { london: ["£189", "$241"], paris: ["€234", "$250"], valencia: ["€152", "$163"], curacao: ["XCG 594", "$332"], antigua: ["EC$1,096", "$406"], seattle: ["$205"] };
     for (const [slug, [main, dollars]] of Object.entries(costs)) {
       const t = await open(`/destinations/${slug}/`);
       assert.equal(await t.page.textContent(".cost-line strong"), main, slug);
@@ -98,6 +98,24 @@ try {
       await t.done();
     }
     ok("daily costs show local money with dollars beside it, and only dollars in the US");
+
+    // Each answer /api/rates can give, and what the page then shows.
+    const rates = { date: "2027-03-01", perDollar: { EUR: 0.8, GBP: 0.7 } };
+    const answers = [
+      ["newer rates", { json: rates }, "€200", "March 1, 2027"],
+      ["older rates", { json: { ...rates, date: "2026-01-05" } }, "€234", "December 24, 2026"],
+      ["an outage", { status: 503, json: { error: "No exchange rates right now." } }, "€234", "December 24, 2026"],
+      ["a page that isn't rates", { body: "<p>Blocked</p>" }, "€234", "December 24, 2026"],
+    ];
+    for (const [what, answer, amount, date] of answers) {
+      const t = await open("/");
+      await t.page.route("**/api/rates", (route) => route.fulfill(answer));
+      await t.page.goto(`${BASE}/destinations/paris/`, { waitUntil: "networkidle" });
+      assert.equal(await t.page.textContent(".cost-line strong"), amount, what);
+      assert.ok((await t.page.textContent(".cost-rate")).includes(date), `${what}: the date of the rate is shown`);
+      await t.done();
+    }
+    ok("daily costs follow newer exchange rates, and keep the built-in ones when there are none");
   }
   // ---------- contact form ----------
   {

@@ -1,6 +1,7 @@
 // What the quality and security checks look at: which pages exist, which ones Lighthouse runs on, and how heavy a page may be.
 import { readdirSync, statSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { BUILT_IN_RATES } from "../../public/js/lib/currency.js";
 
 export const SITE = {
   name: "Gredin Travel Advisor",
@@ -16,6 +17,8 @@ export const SITE = {
 
 // The check servers only serve files, so they answer the account pages the way the real site does for a signed-out visitor.
 export const SIGNED_OUT = { prefix: "/api/account", body: JSON.stringify({ signedIn: false }) };
+// And /api/rates with the rates the pages already have.
+export const RATES = { path: "/api/rates", body: JSON.stringify(BUILT_IN_RATES) };
 
 // Every page (a folder with index.html) as a URL path like /packing/. root is the published folder.
 export function allPages(root) {

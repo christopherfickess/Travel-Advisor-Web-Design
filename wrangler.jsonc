@@ -28,6 +28,8 @@
     // The domain has to be verified there.
     "ACCOUNT_FROM": "account@travel.starlight-dogfood.me",
     "RESEND_URL": "https://api.resend.com/emails",
+    // Daily exchange rates for the guides (worker/rates.js). Free, and needs no key.
+    "RATES_URL": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml",
     "TURNSTILE_URL": "https://challenges.cloudflare.com/turnstile/v0/siteverify"
   },
   // At most 5 messages and 30 account requests a minute from one visitor. The ids are unique in the Cloudflare account.
