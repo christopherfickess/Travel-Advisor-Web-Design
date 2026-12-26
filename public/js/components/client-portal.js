@@ -31,7 +31,7 @@ export class ClientPortal extends Component {
         <p>${trip.dates}. ${trip.travellers}.</p>
         <div class="portal-actions">
           <button class="btn btn-light" type="button" data-action="print">Print or save as PDF</button>
-          <a class="btn btn-ghost" href="#portal-messages">Message Gredin</a>
+          <a class="btn btn-ghost" href="#portal-messages">Message your advisor</a>
         </div>
       </header>
       <div class="portal-body">
@@ -81,7 +81,7 @@ export class ClientPortal extends Component {
   }
 
   message({ from, when, text }) {
-    return html`<li class="message${from === "Gredin" ? " is-advisor" : ""}"><p class="message-from">${from}<span>${when}</span></p><p>${text}</p></li>`;
+    return html`<li class="message${from === "Your advisor" ? " is-advisor" : ""}"><p class="message-from">${from}<span>${when}</span></p><p>${text}</p></li>`;
   }
 
   afterRender() {

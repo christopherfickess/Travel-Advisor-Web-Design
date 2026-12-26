@@ -39,7 +39,7 @@
       <img class="backdrop" data-backdrop="home" src="/img/nassau/nassau-beach-960.webp" srcset="/img/nassau/nassau-beach-640.webp 640w, /img/nassau/nassau-beach-960.webp 960w, /img/nassau/nassau-beach-1600.webp 1600w" sizes="(max-width: 860px) 160vw, 100vw" width="1600" height="1146" alt="" fetchpriority="high" decoding="async" />
       <div class="hero-copy">
         <h1>Trips planned by a person who has been there.</h1>
-        <p class="lede">Tell Gredin where you want to go and how you like to travel. You get a day-by-day plan, every booking handled, and someone to message when a flight gets cancelled.</p>
+        <p class="lede">Tell us where you want to go and how you like to travel. You get a day-by-day plan, every booking handled, and someone to message when a flight gets cancelled.</p>
         <div class="hero-actions">
           <a class="btn" href="#contact">Book a free planning call</a>
           <a class="btn btn-ghost" href="./destinations/">Browse destinations</a>
@@ -81,7 +81,7 @@
     <section class="trips" id="destinations" aria-labelledby="dest-title">
       <div class="section-head">
         <h2 id="dest-title">Destinations</h2>
-        <p>Eleven places Gredin knows well, each with a full guide: when to go, where to stay, and a sample plan.</p>
+        <p>Eleven places we know well, each with a full guide: when to go, where to stay, and a sample plan.</p>
       </div>
       <gta-pills data-from="destinationOrder"></gta-pills>
       <gta-destination-grid data-from="destinationOrder"></gta-destination-grid>
@@ -111,6 +111,7 @@
 
     <section class="included fees" id="fees" aria-labelledby="fees-title">
       <h2 id="fees-title">What you pay</h2>
+      <gta-fees-note data-from="feesNote"></gta-fees-note>
       <gta-included data-from="fees"></gta-included>
     </section>
 
@@ -128,7 +129,7 @@
       <div class="contact-copy">
         <h2 id="contact-title">Book a free planning call</h2>
         <p>Share a rough idea of the trip and pick a time that suits you. Only your name and email are needed.</p>
-        <p class="contact-next">Gredin confirms the time by email within two business days, or suggests the nearest one that is free.</p>
+        <p class="contact-next">We confirm the time by email within two business days, or suggest the nearest one that is free.</p>
       </div>
       <form class="contact-form" method="POST" action="/api/contact">
         <p class="honeypot"><label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off" /></label></p>

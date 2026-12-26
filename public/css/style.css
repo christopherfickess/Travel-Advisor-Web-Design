@@ -3484,3 +3484,13 @@ main > .fees {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.fees-note {
+  display: inline-block;
+  margin-top: 0.9rem;
+  padding: 0.35rem 0.9rem;
+  border-radius: 8px;
+  background: #f8e8c3;
+  color: #5c4205;
+  font-size: var(--t-sm);
+}

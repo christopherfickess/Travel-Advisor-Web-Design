@@ -75,7 +75,7 @@ export const content = {
     { title: "Planning call", text: "Thirty minutes on where, when, budget, and pace: how early you like to start and how much you want to see." },
     { title: "Draft itinerary", text: "Within a week you get a day-by-day plan with stays, travel times, and reservations to make. Revise it as often as you need." },
     { title: "Bookings", text: "Flights, hotels, transfers, and tours get booked and confirmed, with every confirmation on your own trip page." },
-    { title: "While you're away", text: "One contact for delays, changes, and where to eat tonight. You message, Gredin sorts it out." },
+    { title: "While you're away", text: "One contact for delays, changes, and where to eat tonight. You message, your advisor sorts it out." },
   ],
 
   proof: [
@@ -88,13 +88,13 @@ export const content = {
   // Guides shown as sample trips on the home page.
   featuredTrips: ["paris", "new-york", "antigua"],
 
-  // Who plans the trip. Only say what is true: add a name, a story or a
-  // portrait here once there is a real one.
+  // About the business. Gredin is a business name, not a person. Only say
+  // what is true: add an advisor's name, story or portrait once there is one.
   about: {
     title: "Planned from experience",
     text: [
       "Every place on this site is one we have been to. The photos in the guides are from our own visits, and fares, tickets, and entry rules were last checked in November 2026.",
-      "You deal with one person from the first call to the flight home, so nobody has to be told your plans twice.",
+      "You work with one advisor from the first call to the flight home, so nobody has to be told your plans twice.",
     ],
     link: { label: "See the guides", href: "destinations/" },
     photos: [
@@ -104,10 +104,12 @@ export const content = {
     ],
   },
 
-  // What the client pays. There are no amounts because no fee has been set.
+  // What the client pays. No real fee has been set, so the amounts are
+  // examples, and feesNote says so on the page. Change both together.
+  feesNote: "Example prices. Gredin is a sample business, and no real fees have been set.",
   fees: [
     { term: "The planning call", text: "Free, about thirty minutes, and you can stop there." },
-    { term: "The planning", text: "A fee quoted in writing after the call. Nothing is charged until you agree to it." },
+    { term: "The planning", text: "For example, $150 for up to a week and $300 for a longer trip. You get the exact fee in writing after the call, and nothing is charged until you agree." },
     { term: "The trip itself", text: "Paid directly to the airlines, hotels, and tour companies, so you see every price." },
   ],
 
@@ -115,10 +117,10 @@ export const content = {
   // steps above and the cost in fees below, so they aren't repeated here.
   faq: [
     { q: "Who holds my money?", a: "The airlines, hotels, and tour companies do. You pay them directly by card, so the bookings are in your name and your card's protections apply." },
-    { q: "What if I have to cancel?", a: "Each booking follows its own provider's rules. Your plan shows the last day to cancel each one for free, and Gredin handles the cancellations for you." },
+    { q: "What if I have to cancel?", a: "Each booking follows its own provider's rules. Your plan shows the last day to cancel each one for free, and your advisor handles the cancellations for you." },
     { q: "Do I need travel insurance?", a: "It is worth having for any trip with prepaid bookings, and more so for the Caribbean in hurricane season. Buy it soon after your first booking, because some cover depends on how early you buy." },
-    { q: "Can you plan somewhere without a guide here?", a: "Ask on the call. If Gredin doesn't know a place well enough to plan it properly, you'll be told so." },
-    { q: "What happens to the details I send?", a: "They are emailed to Gredin and used only to plan your trip. The privacy page says exactly what is collected.", link: { label: "Read the privacy page", href: "privacy/" } },
+    { q: "Can you plan somewhere without a guide here?", a: "Ask on the call. If we don't know a place well enough to plan it properly, we'll say so." },
+    { q: "What happens to the details I send?", a: "They are emailed to us and used only to plan your trip. The privacy page says exactly what is collected.", link: { label: "Read the privacy page", href: "privacy/" } },
   ],
 
   quote: {
@@ -129,7 +131,7 @@ export const content = {
 
   privacy: [
     { term: "What the form collects", text: "Your name, your email address, and whatever you choose to tell us about the trip." },
-    { term: "Where it goes", text: "The form sends one email to Gredin's inbox. The website keeps no copy. The email stays in the inbox until it is deleted." },
+    { term: "Where it goes", text: "The form sends one email to our inbox. The website keeps no copy. The email stays in the inbox until it is deleted." },
     { term: "What it is used for", text: "Answering you and planning your trip. It is not sold, and it is not used for a mailing list." },
     { term: "Cookies and tracking", text: "This site's own pages set no cookies and load no ads or tracking scripts." },
     { term: "Who runs the website", text: "Cloudflare hosts the site and delivers the form's email. Like any host, it handles technical details such as your IP address to serve pages and block abuse, and it may set a security cookie." },

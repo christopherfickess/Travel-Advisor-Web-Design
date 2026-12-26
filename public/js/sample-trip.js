@@ -66,7 +66,7 @@ export const sampleTrip = {
 
   messages: [
     { from: "Traveller", when: "June 2", text: "Could we slow down the last day in Paris?" },
-    { from: "Gredin", when: "June 2", text: "Done. Friday morning is now just Le Marais, and I moved nothing else." },
-    { from: "Gredin", when: "June 4", text: "The Friday dinner is full. You are on the waiting list, and I'll suggest a second place if it hasn't opened by the 10th." },
+    { from: "Your advisor", when: "June 2", text: "Done. Friday morning is now just Le Marais, and I moved nothing else." },
+    { from: "Your advisor", when: "June 4", text: "The Friday dinner is full. You are on the waiting list, and I'll suggest a second place if it hasn't opened by the 10th." },
   ],
 };

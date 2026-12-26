@@ -197,7 +197,8 @@ as a custom tag that reads its content by path via `data-from`:
 | `<gta-places>` | `PlaceList` | neighbourhoods (extends `DefinitionList`) |
 | `<gta-facts>` | `FactList` | "Before you go" (extends `DefinitionList`) |
 | `<gta-included>` | `IncludedList` | what every booking covers (extends `DefinitionList`) |
-| `<gta-about>` | `About` | who plans the trip, beside our own photos. Has no name, portrait or story until there is a real one to add (`about` in `js/data.js`) |
+| `<gta-about>` | `About` | about the business, beside our own photos. Has no advisor's name, portrait or story until there is a real one to add (`about` in `js/data.js`) |
+| `<gta-fees-note>` | `FeesNote` | says the prices under "What you pay" are examples (`feesNote` in `js/data.js`). Set real fees and clear the note together |
 | `<gta-portal>` | `ClientPortal` | the sample client page: days, bookings, checklist, messages. A demo, so nothing is saved or sent |
 | `<gta-portal-preview>` | `PortalPreview` | a few of its bookings, on the home page |
 

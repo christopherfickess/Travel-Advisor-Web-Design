@@ -75,7 +75,7 @@ export class FeaturedTrips extends Component {
 }
 
 // <gta-about data-from="about">
-// Who plans the trip, beside photos from our own visits.
+// About the business, beside photos from our own visits.
 export class About extends Component {
   static tag = "gta-about";
 
@@ -98,6 +98,16 @@ export class About extends Component {
 
   afterRender() {
     Photo.applyPositions(this);
+  }
+}
+
+// <gta-fees-note data-from="feesNote">
+// Says that the prices are examples. An empty note renders nothing.
+export class FeesNote extends Component {
+  static tag = "gta-fees-note";
+
+  render(note) {
+    return note ? html`<p class="fees-note">${note}</p>` : "";
   }
 }
 

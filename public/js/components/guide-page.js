@@ -117,7 +117,7 @@ export class GuidePage extends Component {
         <section class="guide-cta${ctaPhoto ? " has-backdrop" : ""}" aria-labelledby="cta-title">
           ${ctaPhoto ? new Photo(ctaPhoto).backdrop() : ""}
           <h2 id="cta-title">Want this trip planned for you?</h2>
-          <p>Gredin builds the day-by-day plan, books it, and stays on call while you're in ${place.name}.</p>
+          <p>We build the day-by-day plan, book it, and stay on call while you're in ${place.name}.</p>
           <a class="btn" href="${plan}">Plan a trip to ${place.name}</a>
         </section>
 
