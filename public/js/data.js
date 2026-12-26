@@ -52,6 +52,7 @@ export const content = {
       { label: "LinkedIn", href: "https://www.linkedin.com/in/christopher-fickess-223a17182/", external: true },
       { label: "GitHub", href: "https://github.com/christopherfickess", external: true },
       { label: "Travel essentials", href: "packing/" },
+      { label: "Privacy", href: "privacy/" },
       { label: "More projects", href: "https://fickess.starlight-dogfood.me/projects/", external: true },
     ],
   },
@@ -85,13 +86,15 @@ export const content = {
   // Guides shown as sample trips on the home page.
   featuredTrips: ["paris", "new-york", "antigua"],
 
+  // The questions people hesitate over. How the service works is already in
+  // steps above, so it isn't repeated here.
   faq: [
-    { q: "What happens on the planning call?", a: "Thirty minutes on where, when, budget, and pace: how early you like to start and how much you want to see." },
-    { q: "How soon do I get an itinerary?", a: "Within a week of the call you get a day-by-day plan with stays, travel times, and reservations to make." },
-    { q: "Can I change the plan?", a: "Yes. Revise the draft as often as you need until it fits." },
-    { q: "Do you book everything?", a: "Flights, hotels, transfers, and tours get booked and confirmed, with every confirmation in one shared document." },
-    { q: "What if something goes wrong while I'm away?", a: "You have one contact for delays, changes, and where to eat tonight. You message, Gredin sorts it out." },
-    { q: "How quickly will you reply?", a: "Within two business days, to set up a time for the call." },
+    { q: "What does it cost?", a: "The planning call is free. After it you get a written quote, and no work starts and nothing is charged until you agree to it." },
+    { q: "Who holds my money?", a: "The airlines, hotels, and tour companies do. You pay them directly by card, so the bookings are in your name and your card's protections apply." },
+    { q: "What if I have to cancel?", a: "Each booking follows its own provider's rules. Your plan shows the last day to cancel each one for free, and Gredin handles the cancellations for you." },
+    { q: "Do I need travel insurance?", a: "It is worth having for any trip with prepaid bookings, and more so for the Caribbean in hurricane season. Buy it soon after your first booking, because some cover depends on how early you buy." },
+    { q: "Can you plan somewhere without a guide here?", a: "Ask on the call. If Gredin doesn't know a place well enough to plan it properly, you'll be told so." },
+    { q: "What happens to the details I send?", a: "They are emailed to Gredin and used only to plan your trip. The privacy page says exactly what is collected.", link: { label: "Read the privacy page", href: "privacy/" } },
   ],
 
   quote: {
@@ -99,6 +102,15 @@ export const content = {
     points: ["A day-by-day plan within a week", "Every booking confirmed in one document", "Someone to message while you travel"],
     cta: { label: "Book a free planning call", href: "#contact" },
   },
+
+  privacy: [
+    { term: "What the form collects", text: "Your name, your email address, and whatever you choose to tell us about the trip." },
+    { term: "Where it goes", text: "The form sends one email to Gredin's inbox. The website keeps no copy. The email stays in the inbox until it is deleted." },
+    { term: "What it is used for", text: "Answering you and planning your trip. It is not sold, and it is not used for a mailing list." },
+    { term: "Cookies and tracking", text: "This site's own pages set no cookies and load no ads or tracking scripts." },
+    { term: "Who runs the website", text: "Cloudflare hosts the site and delivers the form's email. Like any host, it handles technical details such as your IP address to serve pages and block abuse, and it may set a security cookie." },
+    { term: "Seeing or deleting your details", text: "Send a message through the contact form from the same email address, and ask for a copy or for your messages to be deleted." },
+  ],
 
   backdrops,
   notes,

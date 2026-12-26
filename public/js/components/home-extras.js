@@ -38,7 +38,7 @@ export class Faq extends Component {
   render(items) {
     return html`
       <div class="faq">
-        ${items.map((item) => html`<details><summary>${item.q}</summary><p>${item.a}</p></details>`)}
+        ${items.map((item) => html`<details><summary>${item.q}</summary><p>${item.a}${item.link ? html` <a href="${link(item.link.href)}">${item.link.label}</a>.` : ""}</p></details>`)}
       </div>
     `;
   }

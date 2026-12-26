@@ -47,7 +47,7 @@ export class GuidePage extends Component {
           ? html`<section class="guide-section" aria-labelledby="cost-title">
               <h2 id="cost-title">What it costs</h2>
               <p class="cost-line"><strong>${place.budget.amount}</strong> a day per person</p>
-              <p class="guide-checked">The average past travellers report spending in ${place.name}, covering a hotel, food, local transport, and activities. It leaves out flights. The figure comes from Budget Your Trip, which does not date it, so use it as a starting point.</p>
+              <p class="guide-checked">The average past travellers report spending in ${place.name}, covering a hotel, food, local transport, and activities. It leaves out flights. The figure comes from Budget Your Trip, which does not date it, so use it as a starting point.${place.budget.convertedFrom ? ` Converted from ${place.budget.convertedFrom} at the December 23, 2026 exchange rate.` : ""}</p>
             </section>`
           : ""}
 

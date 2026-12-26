@@ -2,7 +2,7 @@
 // Writes the pages that are generated from the data in public/js:
 //   public/destinations/index.html        (all destinations)
 //   public/destinations/<slug>/index.html (one guide each)
-//   public/field-notes/ and public/packing/
+//   public/field-notes/, public/packing/ and public/privacy/
 // Each page is a thin shell: <title>, description, and the component tags.
 // The guide content itself renders from js/destinations.js in the browser.
 // Runs in every `npm run build`.
@@ -205,6 +205,26 @@ await writeFile(
     </section>
     <section class="essentials">
       <gta-essentials data-from="essentials"></gta-essentials>
+    </section>`,
+  })
+);
+
+// Privacy.
+await mkdir(join(root, "privacy"), { recursive: true });
+await writeFile(
+  join(root, "privacy", "index.html"),
+  page({
+    depth: 1,
+    title: `Privacy | ${site.name}`,
+    description: "What the contact form collects, where it goes, and how to have it deleted.",
+    themeColor: "#14262E",
+    path: "privacy/",
+    main: `    <section class="page-head is-plain">
+      <h1>Privacy</h1>
+      <p>Gredin Travel Advisor is a sample business, but its contact form is real. This is what happens to what you send.</p>
+    </section>
+    <section class="essentials">
+      <gta-definitions data-from="privacy"></gta-definitions>
     </section>`,
   })
 );

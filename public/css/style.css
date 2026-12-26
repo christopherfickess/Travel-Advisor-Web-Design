@@ -2956,3 +2956,11 @@ main > .page-head.has-backdrop,
     --scrim: linear-gradient(rgba(12, 24, 30, 0.6), rgba(12, 24, 30, 0.6));
   }
 }
+
+/* ==========================================================
+   v2.4 - privacy page and the note under the contact form.
+   ========================================================== */
+.form-note {
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
+}

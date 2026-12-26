@@ -97,6 +97,7 @@ public/                       everything that is published
   index.html                  home: hero, how it works, destinations, contact form
   destinations/               all destinations, and one guide each (generated)
   field-notes/, packing/      notes and travel essentials         (generated)
+  privacy/                    what the contact form collects      (generated)
   sitemap.xml, robots.txt     for search engines                  (generated)
   _headers                    security headers
   css/style.css               tokens, layout, components, responsive rules
