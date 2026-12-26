@@ -37,7 +37,7 @@ function ogTags({ title, description, path, image }) {
   ].join("\n  ");
 }
 
-// A scenic photo behind a header or band. It is written into the HTML, so it
+// A photo behind a header or band. It is written into the HTML, so it
 // shows without waiting for a script. eager is for the one at the top of a page.
 function backdrop(name, { eager = false } = {}) {
   const { file, width, height, tall } = backdrops[name];

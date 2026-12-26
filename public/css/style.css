@@ -2787,7 +2787,7 @@ gta-months {
 }
 
 /* ==========================================================
-   v2.3 - photo backdrops: a scenic photo behind the page
+   v2.3 - photo backdrops: a travel photo behind the page
    headers, the dark bands and the contact form. The photos are
    chosen in js/backdrops.js. A dark layer over each one keeps
    white text readable.
@@ -2821,23 +2821,23 @@ gta-months {
 
 /* How each shared photo crops. */
 [data-backdrop="home"] {
-  object-position: 52% 40%;
+  object-position: 50% 45%;
 }
 
 [data-backdrop="how"] {
-  object-position: 70% 70%;
-}
-
-[data-backdrop="quote"] {
   object-position: 50% 40%;
 }
 
+[data-backdrop="quote"] {
+  object-position: 60% 60%;
+}
+
 [data-backdrop="contact"] {
-  object-position: 45% 50%;
+  object-position: 50% 50%;
 }
 
 [data-backdrop="destinations"] {
-  object-position: 50% 62%;
+  object-position: 50% 60%;
 }
 
 [data-backdrop="field-notes"] {
@@ -2845,7 +2845,7 @@ gta-months {
 }
 
 [data-backdrop="packing"] {
-  object-position: 50% 48%;
+  object-position: 50% 85%;
 }
 
 /* Edge to edge, with the content still in the page's column. */
