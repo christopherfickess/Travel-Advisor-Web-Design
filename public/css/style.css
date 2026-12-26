@@ -2715,13 +2715,13 @@ gta-months {
   }
 }
 
-/* Six nav items plus the button: keep the bar on one line. */
+/* Seven nav items plus the button: keep the bar on one line. */
 .site-nav ul a,
 .site-nav .btn {
   white-space: nowrap;
 }
 
-@media (min-width: 861px) and (max-width: 1120px) {
+@media (min-width: 861px) and (max-width: 1180px) {
   .site-nav {
     gap: 1rem;
   }
@@ -2732,6 +2732,26 @@ gta-months {
 
   .wordmark-tag {
     display: none;
+  }
+}
+
+@media (min-width: 861px) and (max-width: 1000px) {
+  .site-head {
+    gap: 1rem;
+  }
+
+  .site-nav,
+  .site-nav ul {
+    gap: 0.6rem;
+  }
+
+  .site-nav ul a {
+    font-size: 0.8rem;
+  }
+
+  .site-nav .btn {
+    padding: 0 0.9rem;
+    font-size: 0.8rem;
   }
 }
 
