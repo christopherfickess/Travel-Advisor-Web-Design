@@ -2541,6 +2541,11 @@ gta-months {
   font-size: var(--t-md);
 }
 
+.guide-section > .cost-dollars {
+  margin-bottom: 1.25rem;
+  color: var(--ink-soft);
+}
+
 .cost-line strong {
   font-size: var(--t-xl);
   font-weight: 500;

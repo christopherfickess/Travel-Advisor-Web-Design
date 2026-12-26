@@ -1,5 +1,6 @@
 import { Component, html, link, resolve } from "../core.js";
 import { Photo } from "../lib/photo.js";
+import { localCost } from "../lib/currency.js";
 import { guideIntro, planHref } from "./guide-intro.js";
 
 // <gta-guide data-from="destinations.london" data-slug="london">
@@ -12,6 +13,7 @@ export class GuidePage extends Component {
     const path = this.dataset.from;
     const slug = this.dataset.slug;
     const plan = planHref(place);
+    const local = place.budget && localCost(place.budget.dollars, place.budget.currency);
     // The closing call to action sits on the last header photo.
     const ctaPhoto = place.scenes?.at(-1) || place.photo;
 
@@ -46,8 +48,9 @@ export class GuidePage extends Component {
         ${place.budget
           ? html`<section class="guide-section" aria-labelledby="cost-title">
               <h2 id="cost-title">What it costs</h2>
-              <p class="cost-line"><strong>${place.budget.amount}</strong> a day per person</p>
-              <p class="guide-checked">The average past travellers report spending in ${place.name}, covering a hotel, food, local transport, and activities. It leaves out flights. The figure comes from Budget Your Trip, which does not date it, so use it as a starting point.${place.budget.convertedFrom ? ` Converted from ${place.budget.convertedFrom} at the December 23, 2026 exchange rate.` : ""}</p>
+              <p class="cost-line"><strong>${local ? local.amount : `$${place.budget.dollars}`}</strong> a day per person${local ? ` in ${local.name}` : ""}</p>
+              ${local ? html`<p class="cost-dollars">About $${place.budget.dollars} in US dollars</p>` : ""}
+              <p class="guide-checked">The average past travellers report spending in ${place.name}, covering a hotel, food, local transport, and activities. It leaves out flights. The figure comes from Budget Your Trip, which does not date it, so use it as a starting point.${local ? ` ${local.rateNote}` : ""}</p>
             </section>`
           : ""}
 

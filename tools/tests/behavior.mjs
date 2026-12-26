@@ -86,6 +86,19 @@ try {
     assert.equal(r.single1, null, "one slide never starts a timer");
     await t.done(); ok("seasons ranges (wrapping, split, all year, none, bad input) and slideshow wrap-around");
   }
+  // ---------- daily costs in local money ----------
+  {
+    const costs = { london: ["£189", "$241"], paris: ["€234", "$250"], valencia: ["€153", "$163"], curacao: ["XCG 594", "$332"], antigua: ["EC$1,096", "$406"], seattle: ["$205"] };
+    for (const [slug, [main, dollars]] of Object.entries(costs)) {
+      const t = await open(`/destinations/${slug}/`);
+      assert.equal(await t.page.textContent(".cost-line strong"), main, slug);
+      const beside = t.page.locator(".cost-dollars");
+      if (dollars) assert.ok((await beside.textContent()).includes(dollars), `${slug} shows dollars beside the local amount`);
+      else assert.equal(await beside.count(), 0, `${slug} is only in dollars`);
+      await t.done();
+    }
+    ok("daily costs show local money with dollars beside it, and only dollars in the US");
+  }
   // ---------- contact form ----------
   {
     const t = await open("/?to=Paris");
