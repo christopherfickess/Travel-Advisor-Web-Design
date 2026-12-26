@@ -8,7 +8,7 @@ export const optionalFields = ({ fullName = "", phone = "", city = "", airport =
   <fieldset class="account-optional">
     <legend>About you <span>(all optional)</span></legend>
     <label class="field"><span>Full name</span><input name="fullName" value="${fullName}" maxlength="100" autocomplete="name" /></label>
-    <label class="field"><span>Phone</span><input name="phone" type="tel" value="${phone}" maxlength="25" pattern="\\+?[0-9 \\(\\)\\.\\-]{7,24}" title="Digits, spaces, dots, dashes and brackets, like +1 555 010 0199" autocomplete="tel" /></label>
+    <label class="field"><span>Phone</span><input name="phone" type="tel" value="${phone}" maxlength="25" pattern="\\+?[0-9 \\(\\)\\.\\-]{7,24}" title="Use digits, like +1 555 010 0199, or leave it empty." autocomplete="tel" /></label>
     <label class="field"><span>Home city</span><input name="city" value="${city}" maxlength="100" autocomplete="address-level2" /></label>
     <label class="field"><span>Preferred airport</span><input name="airport" value="${airport}" maxlength="100" autocomplete="off" placeholder="Name or code, like DEN" /></label>
   </fieldset>

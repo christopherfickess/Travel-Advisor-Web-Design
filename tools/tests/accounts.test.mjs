@@ -450,6 +450,13 @@ test("sign-up needs an email address, and keeps the optional details", async () 
   assert.equal((await env.DB.prepare("SELECT COUNT(*) AS count FROM profiles").first()).count, 0);
 });
 
+test("a mistake in one field says which field it is", async () => {
+  const fieldOf = async (path, body) => (await (await post(path, body)).json()).field;
+  const good = { username: "Sam", email: EMAIL, password: PASSWORD };
+  for (const [field, value] of [["username", "a"], ["username", "PAT"], ["email", "sam"], ["phone", "call me"], ["password", "short"]]) assert.equal(await fieldOf("/sign-up/password", { ...good, [field]: value }), field);
+  assert.equal(await fieldOf("/sign-in/password", good), undefined, "a refused sign-in doesn't say which half was wrong");
+});
+
 test("an account without an email still works, and can add and change one", async () => {
   assert.equal((await post("/profile", { email: EMAIL })).status, 401);
   const cookie = await signIn();

@@ -153,7 +153,7 @@ export async function handleAccount(request, env) {
     if (!withinLimit) throw new ApiError(429, "Too many tries. Wait a minute and try again.");
     return await (upload ? upload(request, env) : route(request, env, await readJson(request)));
   } catch (error) {
-    if (error instanceof ApiError) return json({ error: error.message, code: error.code }, { status: error.status });
+    if (error instanceof ApiError) return json({ error: error.message, code: error.code, field: error.field }, { status: error.status });
     // Also what happens when the free plan's daily database limit is used up.
     console.error("Account request failed:", pathname, error.message);
     return json({ error: "Accounts aren't available right now. Try again later." }, { status: 503 });

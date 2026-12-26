@@ -1,7 +1,7 @@
 // The email address and optional details of an account. The address is not
 // checked, because the free plan can't email customers. So nothing here may be
 // used to sign in or to reset a password.
-import { ApiError, EMAIL_PATTERN, json, optionalText } from "./http.js";
+import { EMAIL_PATTERN, FieldError, json, optionalText } from "./http.js";
 import { requireSession } from "./sessions.js";
 
 const PHONE_PATTERN = /^\+?[0-9 ().-]{7,24}$/;
@@ -9,9 +9,9 @@ const PHONE_PATTERN = /^\+?[0-9 ().-]{7,24}$/;
 // Checks what was typed on the sign-up form or on the account page.
 export function checkProfile(typed) {
   const email = optionalText(typed.email, 254, "email address");
-  if (!EMAIL_PATTERN.test(email)) throw new ApiError(400, "Enter a valid email address.");
+  if (!EMAIL_PATTERN.test(email)) throw new FieldError("email", "Enter a valid email address.");
   const phone = optionalText(typed.phone, 25, "phone number");
-  if (phone && !PHONE_PATTERN.test(phone)) throw new ApiError(400, "Enter a phone number with digits only, like +1 555 010 0199, or leave it empty.");
+  if (phone && !PHONE_PATTERN.test(phone)) throw new FieldError("phone", "Enter a phone number with digits only, like +1 555 010 0199, or leave it empty.");
   return {
     email,
     fullName: optionalText(typed.fullName, 100, "full name"),

@@ -12,6 +12,14 @@ export class ApiError extends Error {
   }
 }
 
+// Something typed wrong in one field of a form, so the page can show the message there.
+export class FieldError extends ApiError {
+  constructor(field, message) {
+    super(400, message);
+    this.field = field;
+  }
+}
+
 export function json(body, { status = 200, cookies = [] } = {}) {
   const headers = new Headers({ "content-type": "application/json; charset=utf-8", "x-content-type-options": "nosniff", "cache-control": "no-store" });
   for (const cookie of cookies) headers.append("set-cookie", cookie);

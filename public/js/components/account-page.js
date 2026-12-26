@@ -1,7 +1,9 @@
 import { html, link, resolve } from "../core.js";
 import { callAccount } from "../lib/account-api.js";
 import { setAccountHint } from "../lib/account-hint.js";
+import { checkFields } from "../lib/field-errors.js";
 import { createPasskey, passkeysWork, usePasskey } from "../lib/passkeys.js";
+import { passwordBox } from "../lib/password-box.js";
 import { emailField, optionalFields, typedProfile } from "../lib/profile-fields.js";
 import { squarePhoto } from "../lib/profile-photo.js";
 import { AccountView } from "./account-view.js";
@@ -80,8 +82,7 @@ export class AccountPage extends AccountView {
         <form data-form="sign-in">
           <label class="field"><span>Username</span><input name="username" required maxlength="60" autocomplete="username" autocapitalize="none" spellcheck="false" /></label>
           <div class="password-field">
-            <label class="field"><span>Password</span><input name="password" type="password" required maxlength="128" autocomplete="current-password" /></label>
-            ${this.showPasswordBox()}
+            ${passwordBox()}
           </div>
           <button class="btn" type="submit">Sign in</button>
         </form>
@@ -134,15 +135,17 @@ export class AccountPage extends AccountView {
       this.showRecoveryCodes(recoveryCodes, { done: "Go to my account" });
     };
     this.onSubmit("sign-up", async (fields) => finish(await callAccount("/sign-up/password", { username: fields.username.value, password: fields.password.value, ...typedProfile(fields) })));
-    this.onClick("passkey", async () => {
-      const fields = this.view.querySelector("form").elements;
+    const form = this.view.querySelector("form");
+    const passkeySignUp = async () => {
+      const fields = form.elements;
       // Everything but the passwords has to be right.
-      if (![fields.username, fields.email, fields.phone].every((input) => input.reportValidity())) return;
+      if (!checkFields([fields.username, fields.email, fields.phone])) return;
       this.checkPasskeys();
       const profile = typedProfile(fields);
       const passkey = await createPasskey(await callAccount("/sign-up/options", { username: fields.username.value, ...profile }));
       finish(await callAccount("/sign-up", { passkey, ...profile }));
-    });
+    };
+    this.onClick("passkey", passkeySignUp, form);
   }
 
   checkPasskeys() {
@@ -180,7 +183,7 @@ export class AccountPage extends AccountView {
         <h2 id="code-title" tabindex="-1">Enter your code</h2>
         <p>Open your authenticator app and type the six digits it shows for this site.</p>
         <form data-form="code">
-          <label class="field"><span>Six-digit code</span><input name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" /></label>
+          <label class="field"><span>Six-digit code</span><input name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" title="The code is six digits." maxlength="7" /></label>
           <div class="account-actions">
             <button class="btn" type="submit">Sign in</button>
             <button class="btn btn-ghost" type="button" data-action="back">Start again</button>

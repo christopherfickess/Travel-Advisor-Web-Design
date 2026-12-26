@@ -251,6 +251,9 @@ shows a person icon, or a profile photo once somebody adds one.
 - **Email addresses are not checked,** because the free plan can't email customers.
   So an address can't sign in or reset a password, and two accounts can have the
   same one. Accounts from before sign-up asked for it can add one.
+- **Mistakes** are shown under their own field (`public/js/lib/field-errors.js`). The
+  server checks everything again, and names the field in its answer. A refused
+  sign-in doesn't say whether the username or the password was wrong.
 - **Profile photos** are optional. The page shrinks them to 256 pixels, which
   drops location details, and only their owner can load them.
 - **Recovery codes.** Ten at sign-up, each works once, stored as hashes. They also
