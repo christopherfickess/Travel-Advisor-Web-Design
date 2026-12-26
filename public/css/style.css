@@ -3519,3 +3519,203 @@ main > .fees {
   color: #5c4205;
   font-size: var(--t-sm);
 }
+
+/* ==========================================================
+   v2.8 - customer accounts.
+   ========================================================== */
+gta-account {
+  display: block;
+  min-height: 22rem;
+}
+
+.nav-account {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.nav-account:hover,
+.nav-account[aria-current="page"] {
+  background: var(--paper);
+  color: var(--petrol);
+}
+
+.nav-account svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+@media (min-width: 861px) {
+  /* Room for the icon only: the name stays for screen readers. */
+  .nav-account span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 860px) {
+  .nav-account {
+    justify-content: flex-start;
+    gap: 0.6rem;
+    width: auto;
+    height: auto;
+    margin-top: 1.25rem;
+    padding: 0.5rem 0;
+    border-radius: 0;
+    font-family: var(--display);
+    font-weight: 600;
+  }
+
+  .nav-account:hover,
+  .nav-account[aria-current="page"] {
+    background: none;
+  }
+}
+
+main > .account {
+  padding-top: 2rem;
+}
+
+.account-doors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.account-view > .portal-panel {
+  max-width: 44rem;
+}
+
+.account .portal-panel h2:focus {
+  outline: none;
+}
+
+.account .portal-panel h2 + p {
+  margin: 0.5rem 0 1.25rem;
+  color: var(--ink-soft);
+}
+
+.account form {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+}
+
+.account form .field {
+  width: 100%;
+}
+
+.account-recover {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.account-recover summary {
+  color: var(--petrol);
+  font-family: var(--display);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.account-recover form {
+  margin-top: 1rem;
+}
+
+.code-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.5rem 1.5rem;
+  margin: 0 0 1.25rem;
+  padding: 1rem;
+  border-radius: 10px;
+  background: var(--mist);
+  list-style: none;
+}
+
+.code-list code {
+  font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  font-size: var(--t-sm);
+}
+
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.account-codes form {
+  margin-top: 1.5rem;
+}
+
+.account-check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  cursor: pointer;
+}
+
+.account-check input {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: var(--petrol);
+}
+
+.account-facts {
+  margin: 0 0 1.5rem;
+}
+
+.account-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+.account-facts dt {
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.account-facts dd {
+  margin: 0;
+}
+
+.account-status {
+  margin-top: 1.25rem;
+  font-family: var(--display);
+  font-weight: 600;
+}
+
+.account-status:empty {
+  display: none;
+}
+
+.account-next {
+  margin-top: 1.5rem;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 860px) {
+  .account-doors {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

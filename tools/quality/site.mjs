@@ -14,6 +14,9 @@ export const SITE = {
   budgetPrefixes: { "/destinations/": 3000 },
 };
 
+// The check servers only serve files, so they answer the account page's question the way the real site does for a signed-out visitor.
+export const SIGNED_OUT = { path: "/api/account", body: JSON.stringify({ signedIn: false }) };
+
 // Every page (a folder with index.html) as a URL path like /packing/. root is the published folder.
 export function allPages(root) {
   const pages = [];

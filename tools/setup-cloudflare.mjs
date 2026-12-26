@@ -1,10 +1,12 @@
 // Prepares the Cloudflare account before a deploy. Run by .github/workflows/deploy.yml.
 //   1. Finds the account that holds the site's domain, for the deploy step.
-//   2. Turns on email sending for that domain. Cloudflare adds its DNS records.
-//   3. Registers the contact form's inbox. Cloudflare then emails that inbox a
+//   2. Creates the free database for customer accounts.
+//   3. Turns on email sending for that domain. Cloudflare adds its DNS records.
+//   4. Registers the contact form's inbox. Cloudflare then emails that inbox a
 //      link, which its owner has to click once.
 // It reads first and only adds what is missing, so running it again is safe.
 // A problem with email is reported as a warning and does not stop the deploy.
+// A problem with the database does, and the site stays as it was.
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -24,6 +26,21 @@ function cloudflareClient(token) {
     }
     return answer.result;
   };
+}
+
+async function setUpDatabase(call, accountId, name, log) {
+  const databasesPath = `/accounts/${accountId}/d1/database`;
+  try {
+    const databases = (await call(`${databasesPath}?name=${name}`)) || [];
+    if (databases.some((candidate) => candidate.name === name)) {
+      log(`The ${name} database is there.`);
+      return;
+    }
+    await call(databasesPath, { name });
+    log(`Created the ${name} database.`);
+  } catch (error) {
+    throw new Error(`The database for customer accounts can't be set up, so nothing was deployed. Add the permission Account > D1 > Edit to the API token at https://dash.cloudflare.com/profile/api-tokens, then run this again. ${error.message}`);
+  }
 }
 
 async function setUpEmailSending(call, zoneId, domain, log) {
@@ -47,10 +64,11 @@ async function registerInbox(call, accountId, inbox, log, warn) {
   else warn("One click left: open the email Cloudflare sent to your CONTACT_TO inbox and confirm the address. Contact messages can't arrive until you do.");
 }
 
-export async function setUpCloudflare({ call, domain, inbox, log, warn }) {
+export async function setUpCloudflare({ call, domain, database, inbox, log, warn }) {
   const [zone] = (await call(`/zones?name=${domain}`)) || [];
   if (!zone) throw new Error(`The API token can't see ${domain}. Check that the token's zone and account settings include it.`);
 
+  await setUpDatabase(call, zone.account.id, database, log);
   try {
     await setUpEmailSending(call, zone.id, domain, log);
   } catch (error) {
@@ -72,9 +90,11 @@ async function main() {
   const { CLOUDFLARE_API_TOKEN, CONTACT_TO, GITHUB_ENV } = process.env;
   if (!CLOUDFLARE_API_TOKEN) throw new Error("The CLOUDFLARE_API_TOKEN secret is not set. README.md explains how to create it.");
   const { unstable_readConfig: readConfig } = await import("wrangler");
+  const config = readConfig({ config: "wrangler.jsonc" });
   const accountId = await setUpCloudflare({
     call: cloudflareClient(CLOUDFLARE_API_TOKEN),
-    domain: readConfig({ config: "wrangler.jsonc" }).vars.CONTACT_FROM.split("@")[1],
+    domain: config.vars.CONTACT_FROM.split("@")[1],
+    database: config.d1_databases[0].database_name,
     inbox: CONTACT_TO?.trim(),
     log: console.log,
     warn: (message) => console.log(`::warning::${message}`),
