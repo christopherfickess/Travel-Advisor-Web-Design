@@ -137,6 +137,7 @@ tools/
   deploy.mjs                  the deploy command
   build-guides.mjs            writes the generated pages from the data
   build-seo.mjs               writes sitemap.xml and robots.txt
+  copy-vendor.mjs             copies the HEIC converter into public/js/vendor/
   photos/refine-photos.py     prepares new photos
   quality/, tests/            the checks
 ```
@@ -262,7 +263,9 @@ shows a person icon, or a profile photo once somebody adds one.
   server checks everything again, and names the field in its answer. A refused
   sign-in doesn't say whether the username or the password was wrong.
 - **Profile photos** are optional. The page shrinks them to 256 pixels, which
-  drops location details, and only their owner can load them.
+  drops location details, and only their owner can load them. HEIC photos, which most
+  phones take and Chrome can't open, are converted in the browser by libheif
+  (LGPL-3.0). It is 3 MB, so it only loads for those photos.
 - **Backup codes.** Ten at sign-up, each works once, stored as hashes. They also
   work when the email address is lost or was never confirmed.
 - **Sessions.** A random token in an `HttpOnly` cookie, stored as a hash, for 30

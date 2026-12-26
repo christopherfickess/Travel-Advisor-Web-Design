@@ -222,8 +222,22 @@ try {
     const inView = () => page.evaluate(() => { const { top, bottom } = document.querySelector(".account-status").getBoundingClientRect(); return top > 0 && bottom <= document.querySelector(".action-bar").getBoundingClientRect().top; });
     await page.locator(".photo-button").scrollIntoViewIfNeeded();
     await page.setInputFiles("[data-photo]", { name: "a.heic", mimeType: "image/heic", buffer: Buffer.from("\0\0\0\x18ftypheic") });
-    await status("HEIC format");
+    await status("couldn't be converted");
     assert.ok(await inView(), "the problem is said where it can be seen");
+    // HEIC photos, which Chrome can't open, from a phone held upright. The second holds a small copy too.
+    for (const name of ["sideways", "sideways-small-copy"]) {
+      await page.setInputFiles("[data-photo]", `tools/tests/fixtures/${name}.heic`);
+      await status("Photo saved");
+      const colours = await page.evaluate(async () => {
+        const picture = await createImageBitmap(await (await fetch(document.querySelector(".account-picture img").src)).blob());
+        const context = new OffscreenCanvas(256, 256).getContext("2d");
+        context.drawImage(picture, 0, 0);
+        return [[20, 128], [236, 20], [236, 236]].map(([x, y]) => [...context.getImageData(x, y, 1, 1).data].slice(0, 3).map((value) => Math.round(value / 255)).join(""));
+      });
+      assert.deepEqual(colours, ["001", "100", "010"], `${name}: blue on the left, red above green on the right`);
+      await page.click("[data-action=remove-photo]");
+      await status("Photo removed");
+    }
     // A photo too large for the first way of opening it.
     await page.evaluate(() => { window.createImageBitmap = async () => { throw new Error("out of memory"); }; });
     await page.setInputFiles("[data-photo]", "public/img/og/paris.jpg");

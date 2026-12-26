@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "npm run build && node tools/quality/serve.mjs",
-    "build": "node tools/build-guides.mjs && node tools/build-seo.mjs",
+    "build": "node tools/build-guides.mjs && node tools/build-seo.mjs && node tools/copy-vendor.mjs",
     "preview": "npm run build && wrangler d1 migrations apply DB --local && wrangler dev --port 8787 --host localhost:8787 --upstream-protocol http",
     "deploy": "node tools/deploy.mjs",
     "check:fast": "npm test && npm run security:site && npm run integrity",
@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "@simplewebauthn/server": "^14.2.1",
+    "libheif-js": "^1.23.7",
     "uqr": "^0.1.3"
   }
 }
