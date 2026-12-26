@@ -106,15 +106,17 @@ commit the result. The domain has to be in the same Cloudflare account.
 ## Structure
 
 ```
-public/                       everything that is published
+dist/                         what is published: public/ with the content written into each page (built, not in git)
+public/                       the site's source
   index.html                  home: hero, how it works, destinations, contact form
   destinations/               all destinations, and one guide each (generated)
   field-notes/, packing/      notes and travel essentials         (generated)
   sample-trip/                demo of a client's private trip page (generated)
   account/                    customer accounts                   (generated)
   privacy/                    what is collected, and why          (generated)
+  404.html                    shown for a wrong address           (generated)
   sitemap.xml, robots.txt     for search engines                  (generated)
-  _headers                    security headers
+  _headers                    security headers, and how long browsers keep photos and fonts
   css/style.css               tokens, layout, components, responsive rules
   js/backdrops.js             the photos behind headers and bands
   js/data.js                  site settings and home page content
@@ -140,6 +142,7 @@ tools/
   build-guides.mjs            writes the generated pages from the data
   build-seo.mjs               writes sitemap.xml and robots.txt
   copy-vendor.mjs             copies the HEIC converter into public/js/vendor/
+  prerender.mjs               makes dist/ from public/
   photos/refine-photos.py     prepares new photos
   quality/, tests/            the checks
 ```
@@ -310,14 +313,24 @@ with a pretend fingerprint reader.
 `style-src 'self'`, `font-src 'self'`): no inline scripts or styles, no
 font CDNs. City colours are therefore set from script via the CSSOM
 (`element.style.setProperty`), which the CSP allows, rather than as
-`style=""` attributes, which it blocks. Images may also be `blob:`, which the
+`style=""` attributes, which it blocks. The build also adds them to the
+published stylesheet, so they are right before any script runs. Images may also be `blob:`, which the
 profile photo needs to open very large pictures.
 
 ## Without JavaScript
 
-The header, destination cards, guides, and footer render from JS. With JS
-off, guide pages show a `<noscript>` fallback (name and intro), and the
-home hero and contact form still work.
+The build runs every component once and writes its markup into the page in
+`dist/` (`tools/prerender.mjs`), so search engines and slow phones get the full
+content at once. In the browser the component keeps that markup and
+`afterRender()` adds its behaviour.
+
+So `render()` must give the same result for every visitor. Put anything that
+depends on the visitor, the current time or a server's answer in
+`afterRender()`. A tag without `data-from`, like `<gta-account>`, is left for
+the browser to render.
+
+`npm run dev` serves `public/`, where the browser renders everything, so edits
+to scripts and styles show on reload. The checks and `npm run preview` use `dist/`.
 
 ## Exchange rates
 

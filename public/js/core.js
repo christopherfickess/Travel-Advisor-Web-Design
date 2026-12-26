@@ -82,6 +82,12 @@ export class Component extends HTMLElement {
 
   connectedCallback() {
     if (this.rendered) return; // moving an element in the DOM shouldn't re-render it
+    // The build already wrote this component's markup (tools/prerender.mjs).
+    if (this.hasAttribute("data-prerendered")) {
+      this.rendered = true;
+      this.afterRender();
+      return;
+    }
     this.update();
   }
 
@@ -96,7 +102,8 @@ export class Component extends HTMLElement {
     this.afterRender();
   }
 
-  // Subclasses return markup (an html`` result) for their data.
+  // Subclasses return markup (an html`` result) for their data. The build runs
+  // this too, so anything that depends on the visitor belongs in afterRender().
   render() {
     throw new Error(`${this.constructor.name} must implement render()`);
   }

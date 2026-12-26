@@ -12,10 +12,11 @@
   "workers_dev": false,
   "preview_urls": false,
 
-  // Only /api/* runs code, everything else is a plain file.
+  // Only /api/* runs code, everything else is a plain file. `npm run build` makes dist/ from public/.
   "assets": {
-    "directory": "./public",
+    "directory": "./dist",
     "html_handling": "force-trailing-slash",
+    "not_found_handling": "404-page", // dist/404.html
     "run_worker_first": ["/api/*"]
   },
 

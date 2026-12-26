@@ -1,4 +1,4 @@
-// Behaviour of the site in a real browser, served from public/ with its real headers.
+// Behaviour of the site in a real browser, served from dist/ with its real headers.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { chromium } from "playwright-core";
@@ -85,6 +85,52 @@ try {
     assert.deepEqual(r.seen, [2, 0, 1, 0], "the slideshow wraps both ways");
     assert.equal(r.single1, null, "one slide never starts a timer");
     await t.done(); ok("seasons ranges (wrapping, split, all year, none, bad input) and slideshow wrap-around");
+  }
+  {
+    const t = await open("/destinations/paris/");
+    const { page } = t;
+    const button = page.locator(".photo-hero-pause");
+    const running = () => page.$eval("gta-photo-hero", (hero) => hero.show.timer !== null);
+    assert.ok(await running(), "the slideshow starts by itself");
+    await button.click();
+    assert.equal(await button.textContent(), "Play");
+    await page.mouse.move(640, 1);
+    await page.evaluate(() => document.activeElement.blur());
+    assert.equal(await running(), false, "after Pause it stays still when the pointer and focus leave");
+    await button.click();
+    assert.equal(await button.textContent(), "Pause");
+    assert.ok(await running(), "Play starts it again");
+    await t.done(); ok("slideshow can be paused and played");
+  }
+  // ---------- phone menu ----------
+  {
+    const t = await open("/");
+    const { page } = t;
+    await page.setViewportSize({ width: 390, height: 800 });
+    const covered = () => page.$eval("main", (main) => main.inert);
+    await page.click(".menu-toggle");
+    assert.ok(await covered(), "the page behind the open menu can't be reached");
+    await page.keyboard.press("Escape");
+    assert.equal(await covered(), false, "Escape closes the menu");
+    await page.click(".menu-toggle");
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForFunction(() => !document.querySelector("main").inert, null, { timeout: 5000 });
+    await t.done(); ok("phone menu keeps the keyboard inside, and lets go when closed or when the screen widens");
+  }
+  // ---------- content without scripts, and missing pages ----------
+  {
+    const ctx = await browser.newContext({ javaScriptEnabled: false });
+    const page = await ctx.newPage();
+    for (const [path, text] of [["/", "Who holds my money?"], ["/destinations/paris/", "Where to stay and wander"], ["/field-notes/seattle-by-light-rail/", "Westlake"], ["/privacy/", "What the form collects"]]) {
+      await page.goto(BASE + path);
+      assert.ok(await page.getByText(text).first().isVisible(), `${path} shows its content without scripts`);
+      assert.equal(await page.locator("h1").count(), 1, path);
+      for (const data of await page.locator('script[type="application/ld+json"]').allTextContents()) JSON.parse(data);
+    }
+    const missing = await page.goto(BASE + "/some/old/address/");
+    assert.equal(missing.status(), 404);
+    assert.ok(await page.getByRole("link", { name: "Paris" }).first().isVisible(), "a missing page offers the destinations");
+    await ctx.close(); ok("pages show their content without scripts, and a wrong address gets a helpful page");
   }
   // ---------- daily costs in local money ----------
   {

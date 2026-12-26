@@ -11,7 +11,7 @@ import { join, extname, resolve } from "node:path";
 import { chromium } from "playwright-core";
 import { allPages, RATES, SIGNED_OUT, SITE } from "./site.mjs";
 
-const ROOT = resolve(process.env.SITE_ROOT || "public");
+const ROOT = resolve(process.env.SITE_ROOT || "dist");
 if (!existsSync(join(ROOT, "index.html"))) { console.error(`${ROOT} has no index.html, so there is no site to check.`); process.exit(2); }
 const PORT = Number(process.env.PORT || 4488);
 const PAGES = process.env.PAGES ? process.env.PAGES.split(",") : allPages(ROOT);

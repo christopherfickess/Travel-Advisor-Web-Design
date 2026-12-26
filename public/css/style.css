@@ -11,10 +11,13 @@
   font-display: swap;
 }
 
+/* Newsreader is cut down to what the site uses (optical size 18, weights 400 to
+   700), which makes both files 70% smaller. To redo it from the full fonts:
+   fonttools varLib.instancer newsreader.woff2 opsz=18 wght=400:700 */
 @font-face {
   font-family: "Newsreader";
   src: url("../fonts/newsreader.woff2") format("woff2");
-  font-weight: 200 800;
+  font-weight: 400 700;
   font-style: normal;
   font-display: swap;
 }
@@ -22,7 +25,7 @@
 @font-face {
   font-family: "Newsreader";
   src: url("../fonts/newsreader-italic.woff2") format("woff2");
-  font-weight: 200 800;
+  font-weight: 400 700;
   font-style: italic;
   font-display: swap;
 }
@@ -1100,6 +1103,7 @@ gta-guide .route li:last-child::before {
 }
 
 .photo-hero-arrow,
+.photo-hero-pause,
 .photo-hero-enlarge {
   min-width: 44px;
   min-height: 44px;
@@ -1123,11 +1127,13 @@ gta-guide .route li:last-child::before {
   padding: 0 0 0.2rem;
 }
 
+.photo-hero-pause,
 .photo-hero-enlarge {
   padding: 0 1.1rem;
 }
 
 .photo-hero-arrow:hover,
+.photo-hero-pause:hover,
 .photo-hero-enlarge:hover {
   background: rgba(12, 24, 30, 0.75);
   border-color: #fff;
@@ -4142,6 +4148,11 @@ gta-save-trip {
   .account-status {
     bottom: calc(4.4rem + env(safe-area-inset-bottom, 0));
   }
+}
+
+/* The "page not found" page ends with the destination links. */
+.pills-row:last-child {
+  padding-bottom: 4rem;
 }
 
 .bot-check {

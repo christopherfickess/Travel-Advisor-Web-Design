@@ -7,6 +7,13 @@
   Permissions-Policy: geolocation=(), camera=(), microphone=(), display-capture=(), midi=(), usb=(), serial=(), hid=(), bluetooth=(), payment=(), accelerometer=(), gyroscope=(), magnetometer=(), screen-wake-lock=(), browsing-topics=()
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
 
+# Photos and fonts keep their names, so give a changed one a new name.
+# Pages, scripts and styles are left out: browsers check those for changes on every visit.
+/img/*
+  Cache-Control: public, max-age=2592000
+/fonts/*
+  Cache-Control: public, max-age=31536000
+
 # Create account shows Cloudflare's bot check. The rest is the same as above.
 /account/
   ! Content-Security-Policy
