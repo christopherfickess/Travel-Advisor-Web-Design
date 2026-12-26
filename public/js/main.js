@@ -49,5 +49,5 @@ setStore(content);
   Essentials,
 ].forEach((C) => C.define());
 
-ContactForm.attach()?.prefillFromQuery();
+ContactForm.attach()?.prefillFromQuery().prepareCallTime();
 Lightbox.attach();

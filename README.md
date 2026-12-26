@@ -197,7 +197,8 @@ as a custom tag that reads its content by path via `data-from`:
 | `<gta-included>` | `IncludedList` | what every booking covers (extends `DefinitionList`) |
 
 `ContactForm` is a plain class (not a custom element) that wraps the
-static form; it sends it without leaving the page, and fills "Where to" from a guide's "Plan a trip to …" link
+static form; it sends it without leaving the page, offers call days from
+tomorrow on, adds the visitor's time zone, and fills "Where to" from a guide's "Plan a trip to …" link
 (`?to=Paris#contact`).
 
 To add a component: create a class with a `static tag`, a `render(data)`

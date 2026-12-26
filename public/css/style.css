@@ -2964,3 +2964,110 @@ main > .page-head.has-backdrop,
   font-size: var(--t-sm);
   color: var(--ink-soft);
 }
+
+/* ==========================================================
+   v2.5 - the contact form as a short trip planner.
+   ========================================================== */
+.form-step {
+  display: grid;
+  gap: 1.1rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 1.5rem;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.form-step legend {
+  margin-bottom: 0.9rem;
+  padding: 0;
+  font-family: var(--serif);
+  font-size: var(--t-lg);
+  font-weight: 500;
+}
+
+.field {
+  align-content: start;
+}
+
+.field select {
+  width: 100%;
+  min-height: 3.1rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-base);
+}
+
+.field input[type="date"] {
+  min-height: 3.1rem;
+}
+
+.choice-label {
+  margin-bottom: 0.45rem;
+  font-family: var(--display);
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.choice {
+  position: relative;
+  cursor: pointer;
+}
+
+/* The real control covers the pill, so clicks, focus and keys all work. */
+.choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.choice span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--paper);
+  font-family: var(--display);
+  font-size: var(--t-sm);
+  font-weight: 500;
+}
+
+.choice input:hover + span {
+  border-color: var(--petrol);
+}
+
+.choice input:checked + span {
+  border-color: var(--petrol);
+  background: var(--petrol);
+  color: var(--paper);
+}
+
+.choice input:checked + span::before {
+  content: "\2713";
+  margin-right: 0.45rem;
+}
+
+.choice input:focus-visible + span {
+  outline: 3px solid var(--saffron);
+  outline-offset: 2px;
+}
+
+.contact.has-backdrop .contact-copy .contact-next {
+  font-size: var(--t-base);
+}

@@ -109,34 +109,101 @@
       <img class="backdrop" data-backdrop="contact" src="/img/new-york/nyc-central-park-960.webp" srcset="/img/new-york/nyc-central-park-640.webp 640w, /img/new-york/nyc-central-park-960.webp 960w, /img/new-york/nyc-central-park-1600.webp 1600w" sizes="(max-width: 860px) 160vw, 100vw" width="1600" height="844" alt="" loading="lazy" decoding="async" />
       <div class="contact-copy">
         <h2 id="contact-title">Book a free planning call</h2>
-        <p>Share a rough idea of the trip. Gredin replies within two business days to set up a time.</p>
+        <p>Share a rough idea of the trip and pick a time that suits you. Only your name and email are needed.</p>
+        <p class="contact-next">Gredin confirms the time by email within two business days, or suggests the nearest one that is free.</p>
       </div>
       <form class="contact-form" method="POST" action="/api/contact">
         <p class="honeypot"><label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off" /></label></p>
-        <div class="field-row">
+        <fieldset class="form-step">
+          <legend>The trip</legend>
+          <div class="field-row">
+            <label class="field">
+              <span>Where to</span>
+              <input type="text" name="destination" placeholder="Paris, or not sure yet" />
+            </label>
+            <label class="field">
+              <span>Roughly when</span>
+              <input type="text" name="dates" placeholder="Late June, about a week" />
+            </label>
+          </div>
+          <div class="field-row">
+            <label class="field">
+              <span>Who's going</span>
+              <select name="travellers">
+              <option value="">Not sure yet</option>
+              <option>Just me</option>
+              <option>Two of us</option>
+              <option>Family with children</option>
+              <option>Group of friends</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Budget per person, without flights</span>
+              <select name="budget">
+              <option value="">Not sure yet</option>
+              <option>Under $1,500</option>
+              <option>$1,500 to $3,000</option>
+              <option>$3,000 to $5,000</option>
+              <option>Over $5,000</option>
+              </select>
+            </label>
+          </div>
+        </fieldset>
+        <fieldset class="form-step">
+          <legend>How you like to travel</legend>
+          <div class="choice-group" role="radiogroup" aria-labelledby="pace-label">
+            <p class="choice-label" id="pace-label">Pace</p>
+            <div class="choices">
+              <label class="choice"><input type="radio" name="pace" value="Slow" /><span>Slow</span></label>
+              <label class="choice"><input type="radio" name="pace" value="Balanced" /><span>Balanced</span></label>
+              <label class="choice"><input type="radio" name="pace" value="See it all" /><span>See it all</span></label>
+            </div>
+          </div>
+          <div class="choice-group" role="group" aria-labelledby="interests-label">
+            <p class="choice-label" id="interests-label">What you'd like more of</p>
+            <div class="choices">
+              <label class="choice"><input type="checkbox" name="interests" value="Food" /><span>Food</span></label>
+              <label class="choice"><input type="checkbox" name="interests" value="Museums" /><span>Museums</span></label>
+              <label class="choice"><input type="checkbox" name="interests" value="Beaches" /><span>Beaches</span></label>
+              <label class="choice"><input type="checkbox" name="interests" value="Theatre and music" /><span>Theatre and music</span></label>
+              <label class="choice"><input type="checkbox" name="interests" value="Walking" /><span>Walking</span></label>
+              <label class="choice"><input type="checkbox" name="interests" value="Day trips" /><span>Day trips</span></label>
+            </div>
+          </div>
           <label class="field">
-            <span>Name</span>
-            <input type="text" name="name" autocomplete="name" required />
+            <span>Anything else</span>
+            <textarea name="message" rows="3" placeholder="Must-sees, mobility needs, a birthday"></textarea>
           </label>
-          <label class="field">
-            <span>Email</span>
-            <input type="email" name="email" autocomplete="email" required />
-          </label>
-        </div>
-        <div class="field-row">
-          <label class="field">
-            <span>Where to</span>
-            <input type="text" name="destination" placeholder="Paris, or not sure yet" />
-          </label>
-          <label class="field">
-            <span>Roughly when</span>
-            <input type="text" name="dates" placeholder="Late June, about a week" />
-          </label>
-        </div>
-        <label class="field">
-          <span>Anything else</span>
-          <textarea name="message" rows="5" placeholder="Who's travelling, budget, must-sees"></textarea>
-        </label>
+        </fieldset>
+        <fieldset class="form-step">
+          <legend>You and your call</legend>
+          <div class="field-row">
+            <label class="field">
+              <span>Name</span>
+              <input type="text" name="name" autocomplete="name" required />
+            </label>
+            <label class="field">
+              <span>Email</span>
+              <input type="email" name="email" autocomplete="email" required />
+            </label>
+          </div>
+          <div class="field-row">
+            <label class="field">
+              <span>Best day for a call</span>
+              <input type="date" name="call-day" />
+            </label>
+            <label class="field">
+              <span>Best time</span>
+              <select name="call-time">
+              <option value="">Any time</option>
+              <option>Morning (9 to 12)</option>
+              <option>Afternoon (12 to 5)</option>
+              <option>Evening (5 to 8)</option>
+              </select>
+            </label>
+          </div>
+          <input type="hidden" name="time-zone" />
+        </fieldset>
         <p class="form-note">Your details are only used to plan your trip. <a href="./privacy/">Privacy</a></p>
         <button class="btn" type="submit">Request a planning call</button>
         <p class="form-status" role="status"></p>
