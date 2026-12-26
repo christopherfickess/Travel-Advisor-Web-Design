@@ -123,11 +123,12 @@ public/                       everything that is published
   js/notes.js                 field notes
   js/testimonials.js          empty until there are real quotes; never invent them
   js/core.js                  Component base class, html`` escaping, link()
-  js/lib/                     passkeys, account calls, Seasons, Photo, Slideshow, Lightbox and currency rates
+  js/lib/                     passkeys, account calls, Seasons, Photo, Slideshow, Lightbox and currency conversion
   js/components/              one class per UI piece
   js/main.js                  loads the content and registers the components
   fonts/, img/                self-hosted fonts (OFL) and images
 worker/contact.js             server code: emails the contact form
+worker/rates.js               server code: daily exchange rates
 worker/account/               server code: customer accounts
 migrations/                   the accounts database, one file per change
 wrangler.jsonc                Cloudflare settings: address, email sender, rate limit
@@ -312,6 +313,19 @@ The header, destination cards, guides, and footer render from JS. With JS
 off, guide pages show a `<noscript>` fallback (name and intro), and the
 home hero and contact form still work.
 
+## Exchange rates
+
+Guides show daily costs in local money. The euro and pound rates come from the
+[European Central Bank](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html),
+which publishes them on working days, free and without a key. `worker/rates.js`
+asks for them at most every few hours in each Cloudflare location, and keeps the
+last good answer for up to
+30 days. If there is none, pages use `BUILT_IN_RATES` in `js/lib/currency.js`. The
+page always gives the date of the rate it used. The two Caribbean currencies are
+fixed to the dollar, so they need no updates.
+
+To add a currency the bank covers, add it to `CURRENCIES` and `BUILT_IN_RATES`.
+
 ## Facts to check again
 
 These change, and were last checked in November 2026:
@@ -319,8 +333,6 @@ These change, and were last checked in November 2026:
 - **Travel advisory levels** in `js/travel-info.js`. The UK and Spain levels
   came from secondary sources. Compare all of them with travel.state.gov and
   update `level` and `asOf`.
-- **Exchange rates** in `js/lib/currency.js`, used to show daily costs in local
-  money. Change the rates and `RATES_DATE` together.
 - **Daily cost figures** (`budget` in `js/destinations.js`) are averages
   reported by travellers, and the source gives no date.
 - **Ticket prices, fares and opening days** in the guides and field notes.
