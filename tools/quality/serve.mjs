@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, existsSync, statSync } from "node:fs";
 import { join, extname, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
-import { SIGNED_OUT } from "./site.mjs";
+import { RATES, SIGNED_OUT } from "./site.mjs";
 const ROOT = resolve(process.argv[2] || process.env.SITE_ROOT || "dist");
 const PORT = Number(process.env.PORT || 4489);
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".woff2": "font/woff2", ".json": "application/json", ".xml": "application/xml", ".txt": "text/plain" };
@@ -26,6 +26,7 @@ const notFound = (res) => {
 };
 const handler = (req, res) => {
   if (req.url.startsWith(SIGNED_OUT.prefix)) return res.writeHead(200, { ...headers, "Content-Type": "application/json" }).end(SIGNED_OUT.body);
+  if (req.url === RATES.path) return res.writeHead(200, { ...headers, "Content-Type": "application/json" }).end(RATES.body);
   let f = join(ROOT, decodeURIComponent(req.url.split("?")[0]));
   if (existsSync(f) && statSync(f).isDirectory()) f = join(f, "index.html");
   if (!f.startsWith(ROOT) || !existsSync(f)) return notFound(res);

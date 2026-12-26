@@ -9,7 +9,7 @@
     "preview": "npm run build && wrangler d1 migrations apply DB --local && wrangler dev --port 8787 --host localhost:8787 --upstream-protocol http",
     "deploy": "node tools/deploy.mjs",
     "check:fast": "npm test && npm run security:site && npm run integrity",
-    "test": "node --test tools/tests/contact.test.mjs tools/tests/accounts.test.mjs tools/tests/setup-cloudflare.test.mjs && node tools/tests/site-security.test.mjs && node tools/tests/site-integrity.test.mjs",
+    "test": "node --test tools/tests/contact.test.mjs tools/tests/rates.test.mjs tools/tests/accounts.test.mjs tools/tests/setup-cloudflare.test.mjs && node tools/tests/site-security.test.mjs && node tools/tests/site-integrity.test.mjs",
     "security:site": "node tools/tests/site-security.mjs",
     "integrity": "node tools/tests/site-integrity.mjs",
     "themes": "node tools/quality/theme-matrix.mjs",
