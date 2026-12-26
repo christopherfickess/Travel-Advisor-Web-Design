@@ -1,6 +1,8 @@
-// The site's only server code. Cloudflare sends /api/* here (see
+// The site's only server code. Cloudflare sends /api/* and /admin/ here (see
 // run_worker_first in wrangler.jsonc) and serves every other path from public/.
 import { handleAccount } from "./account/index.js";
+import { adminPage } from "./admin/access.js";
+import { publicSettings } from "./admin/settings.js";
 import { handleContact } from "./contact.js";
 import { handleRates } from "./rates.js";
 
@@ -12,7 +14,9 @@ export default {
     const { pathname } = new URL(request.url);
     if (pathname === "/api/contact") return handleContact(request, env);
     if (pathname === "/api/rates") return handleRates(request, env);
+    if (pathname === "/api/site.js" && request.method === "GET") return publicSettings(request, env);
     if (pathname === "/api/account" || pathname.startsWith("/api/account/")) return handleAccount(request, env, ctx);
+    if (pathname === "/admin" || pathname.startsWith("/admin/")) return adminPage(request, env);
     return new Response("Not found", { status: 404 });
   },
 };

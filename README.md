@@ -112,7 +112,8 @@ public/                       the site's source
   destinations/               all destinations, and one guide each (generated)
   field-notes/, packing/      notes and travel essentials         (generated)
   sample-trip/                demo of a client's private trip page (generated)
-  account/                    customer accounts                   (generated)
+  account/                    customer accounts and their trips   (generated)
+  admin/                      the admins' page                    (generated)
   privacy/                    what is collected, and why          (generated)
   404.html                    shown for a wrong address           (generated)
   sitemap.xml, robots.txt     for search engines                  (generated)
@@ -133,6 +134,7 @@ public/                       the site's source
 worker/contact.js             server code: emails the contact form
 worker/rates.js               server code: daily exchange rates
 worker/account/               server code: customer accounts
+worker/admin/                 server code: requests, planned trips and site settings
 migrations/                   the accounts database, one file per change
 wrangler.jsonc                Cloudflare settings: address, email sender, rate limit
 .github/workflows/            deploy.yml deploys main, quality.yml checks pull requests
@@ -223,6 +225,8 @@ as a custom tag that reads its content by path via `data-from`:
 | `<gta-portal>` | `ClientPortal` | the sample client page: days, bookings, checklist, messages. A demo, so nothing is saved or sent |
 | `<gta-portal-preview>` | `PortalPreview` | a few of its bookings, on the home page |
 | `<gta-account>` | `AccountPage` | sign up, sign in, backup codes, profile photo, saved trips and past requests |
+| `<gta-trip>` | `TripPage` | a trip an admin planned, as its client sees it. Draws the same page as `ClientPortal` |
+| `<gta-admin>` | `AdminPage` | the admins' page, with `admin-trip.js` and `admin-settings.js` |
 | `<gta-save-trip>` | `SaveTrip` | the "Save this trip" button on a guide |
 | `<gta-security>` | `SecuritySettings` | password, passkeys, signed-in devices, authenticator app, backup codes, data. Shares `AccountView` with `AccountPage` |
 
@@ -299,13 +303,40 @@ To change the database, add a file to `migrations/` with the next number. Never
 edit one that has been deployed. `npm run accounts` tests all of it in a browser
 with a pretend fingerprint reader.
 
+## Admin page
+
+`/admin/` is for the people who run the site. It lists contact form requests, plans
+trips and shares them with clients, and changes the site's settings.
+
+- **Who sees it.** Only admins. Everyone else gets the normal "page not found" at `/admin/`, and the
+  account page shows an **Admin page** button to admins only.
+- **Adding or removing an admin.** Create a normal account on the site first. Then open the
+  [Admins workflow](https://github.com/christopherfickess/Travel-Advisor-Web-Design/actions/workflows/admins.yml), choose **Run workflow**, and type
+  the username. Only people who can change this repository can run it, and nothing on the site itself can make an
+  admin. The log is public, so it never shows the username.
+- **Two steps.** An admin with a password also has to turn on the authenticator app. An admin who
+  only uses passkeys is fine as is.
+- **Requests** are kept for 12 months (`KEEP_FOR` in `worker/admin/requests.js`, and the
+  privacy text in `js/data.js`). The email is still sent as before.
+- **Trips** start empty, or from a guide's sample plan. A trip belongs to the account that sent
+  the request. Without one, it belongs to whoever confirms the client's email address. Clients only
+  see it after **Share with the client**.
+- **Site settings** cover a notice, closing the contact form, the example fees, which guides are
+  listed, the home page's headline and introduction, the about text, what is included, and the
+  questions. The database holds only what differs from `js/data.js`, and pages load it from
+  `/api/site.js`. Hiding a guide takes it out of the lists, but its page and the sitemap stay.
+  The fees are always shown as examples: to charge real ones, change `feesNote` and
+  `planningFeeText` in `js/data.js`.
+
+`npm run admin` tests all of it in a browser.
+
 ## Deliberately not components
 
 - **Home hero headline and intro** stay in `index.html` so they're in the
   page before any JS runs.
 - **Contact form** stays in `index.html` so it works without JS too. It posts to
-  `/api/contact` (`worker/contact.js`), which emails it. Nothing is stored, except the trip
-  details in the account of someone who is signed in.
+  `/api/contact` (`worker/contact.js`), which emails it. A copy is kept for the
+  admin page for 12 months, and someone who is signed in also gets the trip details in their account.
 
 ## Security policy
 

@@ -17,9 +17,17 @@ export const SITE = {
 };
 
 // The check servers only serve files, so they answer the account pages the way the real site does for a signed-out visitor.
-export const SIGNED_OUT = { prefix: "/api/account", body: JSON.stringify({ signedIn: false }) };
-// And /api/rates with the rates the pages already have.
-export const RATES = { path: "/api/rates", body: JSON.stringify(BUILT_IN_RATES) };
+// /api/site.js is what the owner changed on the site: nothing. /api/rates has the rates the pages already have.
+const API_ANSWERS = { 
+  "/api/account/admin": JSON.stringify({ state: "needs-two-steps" }),
+  "/api/account": JSON.stringify({ signedIn: false }),
+  "/api/rates": JSON.stringify(BUILT_IN_RATES),
+  "/api/site.js": "window.siteChanges = {};",
+};
+export function apiAnswer(url) {
+  const path = Object.keys(API_ANSWERS).find((start) => url.startsWith(start));
+  return path && { body: API_ANSWERS[path], type: path.endsWith(".js") ? "text/javascript" : "application/json" };
+}
 
 // Every page (a folder with index.html) as a URL path like /packing/. root is the published folder.
 export function allPages(root) {
