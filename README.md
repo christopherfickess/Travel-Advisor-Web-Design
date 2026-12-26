@@ -110,7 +110,7 @@ public/                       everything that is published
   js/notes.js                 field notes
   js/testimonials.js          empty until there are real quotes; never invent them
   js/core.js                  Component base class, html`` escaping, link()
-  js/lib/                     Seasons, Photo, Slideshow and Lightbox
+  js/lib/                     Seasons, Photo, Slideshow, Lightbox and currency rates
   js/components/              one class per UI piece
   js/main.js                  loads the content and registers the components
   fonts/, img/                self-hosted fonts (OFL) and images
@@ -244,6 +244,8 @@ These change, and were last checked in November 2026:
 - **Travel advisory levels** in `js/travel-info.js`. The UK and Spain levels
   came from secondary sources. Compare all of them with travel.state.gov and
   update `level` and `asOf`.
+- **Exchange rates** in `js/lib/currency.js`, used to show daily costs in local
+  money. Change the rates and `RATES_DATE` together.
 - **Daily cost figures** (`budget` in `js/destinations.js`) are averages
   reported by travellers, and the source gives no date.
 - **Ticket prices, fares and opening days** in the guides and field notes.
