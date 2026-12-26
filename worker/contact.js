@@ -1,5 +1,7 @@
 // POST /api/contact: checks the contact form and emails it to the site owner
-// through Cloudflare Email Service. Nothing is stored.
+// through Cloudflare Email Service. Nothing is stored, except that a signed-in
+// visitor's trip details are kept in their account (see account/trips.js).
+import { rememberRequest } from "./account/trips.js";
 
 const MAX_BODY_BYTES = 30000;
 const MAX_LENGTH = {
@@ -99,5 +101,9 @@ export async function handleContact(request, env) {
     console.error("Contact email failed:", error.code, error.message);
     return reply(502, "The message could not be sent.");
   }
-  return reply(200, THANKS);
+  const remembered = await rememberRequest(request, env, {
+    destination: line("destination"), dates: line("dates"), travellers: line("travellers"), budget: line("budget"),
+    pace: line("pace"), interests: line("interests"), callTime,
+  });
+  return reply(200, remembered ? `${THANKS} You can see it in your account.` : THANKS);
 }

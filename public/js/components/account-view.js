@@ -13,7 +13,7 @@ export class AccountView extends Component {
   afterRender() {
     this.view = this.querySelector("[data-view]");
     this.status = this.querySelector(".account-status");
-    this.load().catch((error) => {
+    this.load({ focus: false }).catch((error) => {
       this.view.innerHTML = "";
       this.say(error.message);
     });

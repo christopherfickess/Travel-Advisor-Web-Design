@@ -6,6 +6,7 @@ import { acceptPassword, checkUsername, createUser, newPassword, refuseTakenUser
 import { removePhoto, savePhoto, showPhoto } from "./photo.js";
 import { newRecoveryCodes, useRecoveryCode } from "./recovery.js";
 import * as settings from "./security.js";
+import * as trips from "./trips.js";
 import { endSession, findSession, requireFreshSession, startSession } from "./sessions.js";
 
 async function overview(request, env) {
@@ -14,7 +15,7 @@ async function overview(request, env) {
   const counts = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM passkeys WHERE user_id = ?1) AS passkeys, (SELECT COUNT(*) FROM recovery_codes WHERE user_id = ?1 AND used_at IS NULL) AS codes, (SELECT version FROM photos WHERE user_id = ?1) AS photo, EXISTS (SELECT 1 FROM passwords WHERE user_id = ?1) AS password")
     .bind(session.user_id)
     .first();
-  return json({ signedIn: true, name: session.user_name, createdAt: session.user_created_at, photo: counts.photo, hasPassword: Boolean(counts.password), passkeys: counts.passkeys, recoveryCodesLeft: counts.codes });
+  return json({ signedIn: true, name: session.user_name, createdAt: session.user_created_at, photo: counts.photo, hasPassword: Boolean(counts.password), passkeys: counts.passkeys, recoveryCodesLeft: counts.codes, ...(await trips.listTrips(env, session.user_id)) });
 }
 
 async function signUpOptions(request, env, body) {
@@ -122,6 +123,10 @@ const ROUTES = {
   "POST /api/account/authenticator/setup": settings.setUpAuthenticator,
   "POST /api/account/authenticator/turn-on": settings.turnOnAuthenticator,
   "POST /api/account/authenticator/turn-off": settings.turnOffAuthenticator,
+  "POST /api/account/trips": trips.saveTrip,
+  "POST /api/account/trips/update": trips.updateTrip,
+  "POST /api/account/trips/remove": trips.removeTrip,
+  "POST /api/account/requests/remove": trips.removeRequest,
   "POST /api/account/delete": settings.deleteAccount,
 };
 

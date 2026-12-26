@@ -238,13 +238,17 @@ test("new recovery codes cancel the old ones", async () => {
 test("the data download has no secrets, and deleting the account leaves nothing", async () => {
   await addPasskey("pat-1");
   const cookie = await signIn();
+  await post("/trips", { guide: "paris" }, { cookie });
+  await ask(cookie);
   const { secret } = await (await post("/authenticator/setup", {}, { cookie })).json();
   const text = await (await worker.fetch(new Request(`${SITE}/api/account/data`, { headers: { cookie } }), env)).text();
   assert.equal(JSON.parse(text).username, "Pat");
   assert.equal(JSON.parse(text).passkeys.length, 1);
+  assert.equal(JSON.parse(text).savedTrips[0].guide, "paris");
+  assert.equal(JSON.parse(text).pastRequests[0].destination, "Paris");
   assert.ok(!text.includes(secret) && !text.includes("hash") && !text.includes("public_key"));
   assert.equal((await post("/delete", {}, { cookie })).status, 200);
-  for (const table of ["users", "passwords", "photos", "passkeys", "sessions", "recovery_codes", "authenticators"]) assert.equal((await env.DB.prepare(`SELECT COUNT(*) AS count FROM ${table}`).first()).count, 0, table);
+  for (const table of ["users", "saved_trips", "trip_requests", "passwords", "photos", "passkeys", "sessions", "recovery_codes", "authenticators"]) assert.equal((await env.DB.prepare(`SELECT COUNT(*) AS count FROM ${table}`).first()).count, 0, table);
 });
 
 // ---------- passwords ----------
@@ -364,4 +368,66 @@ test("accounts from before usernames keep their name, and doubles get a differen
   } finally {
     await old.dispose();
   }
+});
+
+// ---------- trips and requests ----------
+// The contact form, sent by whoever holds the cookie.
+const ask = (cookie, fields = {}) => {
+  Object.assign(env, { CONTACT_TO: "owner@travel.example", CONTACT_FROM: "form@travel.example", CONTACT_EMAIL: { send: async () => {} }, CONTACT_RATE_LIMIT: { limit: async () => ({ success: true }) } });
+  const body = new URLSearchParams({ name: "Real Name", email: "real@example.com", destination: "Paris", message: "A secret", ...fields });
+  return worker.fetch(new Request(`${SITE}/api/contact`, { method: "POST", headers: { origin: SITE, cookie }, body }), env);
+};
+
+test("a trip saved on one device shows on another, once", async () => {
+  const [phone, laptop] = [await signIn(), cookieOf(await post("/recover", { code: codes[1] }))];
+  assert.equal((await post("/trips", { guide: "paris" }, { cookie: phone })).status, 200);
+  assert.equal((await post("/trips", { guide: "paris" }, { cookie: laptop })).status, 200);
+  const { trips } = await (await get(laptop)).json();
+  assert.deepEqual(trips.map((trip) => trip.guide), ["paris"]);
+  assert.equal((await post("/trips", { guide: "../x" }, { cookie: phone })).status, 400);
+  assert.equal((await (await post("/trips", { guide: "paris" })).json()).code, "signed-out");
+});
+
+test("an edit from an old copy doesn't overwrite a newer one", async () => {
+  const cookie = await signIn();
+  await post("/trips", { guide: "paris" }, { cookie });
+  const [trip] = (await (await get(cookie)).json()).trips;
+  assert.equal((await post("/trips/update", { ...trip, dates: "June" }, { cookie })).status, 200);
+  assert.equal((await post("/trips/update", { ...trip, dates: "May" }, { cookie })).status, 409);
+  assert.equal((await (await get(cookie)).json()).trips[0].dates, "June");
+  assert.equal((await post("/trips/update", { ...trip, version: 2, notes: "x".repeat(2001) }, { cookie })).status, 400);
+});
+
+test("nobody can change or remove somebody else's trips and requests", async () => {
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO users (id, name, created_at) VALUES ('sam', 'Sam', 1)"),
+    env.DB.prepare("INSERT INTO saved_trips (id, user_id, guide, created_at) VALUES (77, 'sam', 'london', 1)"),
+    env.DB.prepare("INSERT INTO trip_requests (id, user_id, destination, dates, travellers, budget, pace, interests, call_time, created_at) VALUES (77, 'sam', '', '', '', '', '', '', '', 1)"),
+  ]);
+  const cookie = await signIn();
+  assert.equal((await post("/trips/update", { id: 77, version: 1, dates: "Now" }, { cookie })).status, 409);
+  await post("/trips/remove", { id: 77 }, { cookie });
+  await post("/requests/remove", { id: 77 }, { cookie });
+  for (const table of ["saved_trips", "trip_requests"]) assert.equal((await env.DB.prepare(`SELECT COUNT(*) AS count FROM ${table} WHERE id = 77`).first()).count, 1, table);
+  assert.deepEqual((await (await get(cookie)).json()).trips, []);
+});
+
+test("a signed-in request is kept without the name, email or message, and can be removed", async () => {
+  const cookie = await signIn();
+  assert.match(await (await ask(cookie, { pace: "Slow" })).text(), /in your account/);
+  const stored = JSON.stringify((await env.DB.prepare("SELECT * FROM trip_requests").all()).results);
+  for (const secret of ["Real Name", "real@example.com", "A secret"]) assert.ok(!stored.includes(secret), secret);
+  const { requests } = await (await get(cookie)).json();
+  assert.equal(requests[0].pace, "Slow");
+  await post("/requests/remove", { id: requests[0].id }, { cookie });
+  assert.deepEqual((await (await get(cookie)).json()).requests, []);
+});
+
+test("the contact form still works signed out and when the database is down", async (context) => {
+  context.mock.method(console, "error", () => {});
+  assert.doesNotMatch(await (await ask("")).text(), /account/);
+  assert.equal((await env.DB.prepare("SELECT COUNT(*) AS count FROM trip_requests").first()).count, 0);
+  const cookie = await signIn();
+  env.DB = { prepare: () => { throw new Error("D1_ERROR"); } };
+  assert.equal((await ask(cookie)).status, 200);
 });

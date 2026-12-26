@@ -46,7 +46,7 @@ export async function findSession(request, env) {
 
 export async function requireSession(request, env) {
   const session = await findSession(request, env);
-  if (!session) throw new ApiError(401, "Sign in first.");
+  if (!session) throw new ApiError(401, "Sign in first.", "signed-out");
   return session;
 }
 

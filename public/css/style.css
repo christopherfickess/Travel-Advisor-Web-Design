@@ -3947,3 +3947,31 @@ main > .account {
     display: none;
   }
 }
+
+.account-view > .portal-panel + .portal-panel {
+  margin-top: 1.5rem;
+}
+
+.account .security-list:empty {
+  display: none;
+}
+
+.trip-notes {
+  margin-top: 0.5rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+gta-save-trip {
+  display: block;
+  margin-top: 1.5rem;
+}
+
+.save-status {
+  margin-top: 0.6rem;
+  font-size: var(--t-sm);
+}
+
+.account h2 + .security-list {
+  margin-top: 1rem;
+}

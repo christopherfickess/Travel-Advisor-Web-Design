@@ -58,6 +58,7 @@ export class GuidePage extends Component {
           <div>
             <h2 id="plan-title">How to spend it</h2>
             <p class="guide-lede">${place.summary}</p>
+            <gta-save-trip data-slug="${slug}"></gta-save-trip>
           </div>
           <gta-itinerary data-from="${path}.itinerary"></gta-itinerary>
         </section>

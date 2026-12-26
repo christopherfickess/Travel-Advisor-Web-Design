@@ -13,7 +13,7 @@ const folder = mkdtempSync(join(tmpdir(), "accounts-"));
 const wrangler = "node_modules/wrangler/bin/wrangler.js";
 const migrated = spawnSync(process.execPath, [wrangler, "d1", "migrations", "apply", "DB", "--local", "--persist-to", folder], { encoding: "utf8" });
 assert.equal(migrated.status, 0, migrated.stderr);
-const server = spawn(process.execPath, [wrangler, "dev", "--port", String(PORT), "--host", `localhost:${PORT}`, "--upstream-protocol", "http", "--persist-to", folder, "--show-interactive-dev-session=false"], { stdio: "ignore" });
+const server = spawn(process.execPath, [wrangler, "dev", "--port", String(PORT), "--host", `localhost:${PORT}`, "--upstream-protocol", "http", "--persist-to", folder, "--var", "CONTACT_TO:owner@example.com", "--show-interactive-dev-session=false"], { stdio: "ignore" });
 process.on("exit", () => { server.kill(); rmSync(folder, { recursive: true, force: true }); });
 for (let i = 0; ; i++) { try { if ((await fetch(`${BASE}/api/account`)).ok) break; } catch {} if (i > 120) throw new Error("wrangler dev did not start"); await new Promise((r) => setTimeout(r, 500)); }
 
@@ -255,7 +255,55 @@ try {
     ok("the password or passkey is asked for again when needed; new codes, renaming and going passkey-only work");
   }
   {
+    // The same account in a second tab stands in for a second device.
     const { page, heading, status } = phone;
+    await phone.newAddress();
+    await page.goto(`${BASE}/destinations/paris/`);
+    await page.click("gta-save-trip button");
+    await page.locator(".save-status", { hasText: "Saved to your account" }).waitFor();
+    await page.goto(`${BASE}/account/`);
+    await heading("Saved trips");
+    const other = await phone.context.newPage();
+    await other.goto(`${BASE}/account/`);
+    await other.click("summary:has-text('Dates and notes')");
+    await page.click("summary:has-text('Dates and notes')");
+    await page.fill("[name=dates]", "Late June");
+    await page.fill("[name=notes]", "<b>Louvre</b> first");
+    await page.click("[data-form=trip-0] [type=submit]");
+    await status("Trip saved");
+    assert.equal(await page.textContent(".trip-notes"), "<b>Louvre</b> first");
+    await other.fill("[name=dates]", "May");
+    await other.click("[data-form=trip-0] [type=submit]");
+    await other.locator(".account-status", { hasText: "changed or removed on another device" }).waitFor();
+    assert.equal(await other.inputValue("[name=dates]"), "May", "what was typed is still there");
+    await other.reload();
+    await other.locator(".security-when", { hasText: "Late June" }).waitFor();
+    await other.click("summary:has-text('Dates and notes')");
+    await other.click("[data-action=remove-trip-0]");
+    await other.locator(".account-status", { hasText: "Trip removed" }).waitFor();
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await page.locator("text=Nothing saved yet").waitFor();
+    await other.close();
+    ok("a guide can be saved and edited, changes reach the other device, and an old copy doesn't overwrite a new one");
+  }
+  {
+    // The email is only written to a local file by wrangler dev.
+    const { page, heading } = phone;
+    await page.goto(`${BASE}/?to=Paris`);
+    await page.fill("[name=name]", "Pat Lee");
+    await page.fill("[name=email]", "pat@example.com");
+    await page.click(".contact-form [type=submit]");
+    const answer = page.locator(".contact-form .form-status", { hasText: /account|sent|set up/ });
+    await answer.waitFor();
+    assert.match(await answer.textContent(), /You can see it in your account/);
+    await page.goto(`${BASE}/account/`);
+    await heading("Past requests");
+    await page.locator("[aria-labelledby=requests-title] li", { hasText: "Paris" }).waitFor();
+    ok("a planning call asked for while signed in shows up under past requests");
+  }
+  {
+    const { page, heading, status } = phone;
+    await page.click("text=Security settings");
     const download = page.waitForEvent("download");
     await page.click("[data-action=download-data]");
     assert.equal((await download).suggestedFilename(), "gredin-account.json");
