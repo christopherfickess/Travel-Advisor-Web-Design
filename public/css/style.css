@@ -3071,3 +3071,354 @@ main > .page-head.has-backdrop,
 .contact.has-backdrop .contact-copy .contact-next {
   font-size: var(--t-base);
 }
+
+/* ==========================================================
+   v2.6 - the sample client portal and its home page teaser.
+   ========================================================== */
+gta-portal,
+gta-portal-preview {
+  display: block;
+}
+
+gta-portal:not(:has(*)) {
+  min-height: 100vh;
+}
+
+gta-portal-preview:not(:has(*)) {
+  min-height: 420px;
+}
+
+.portal-demo {
+  padding: 0.7rem var(--gutter);
+  background: var(--saffron);
+  color: var(--ink);
+  font-size: var(--t-sm);
+  text-align: center;
+}
+
+.portal-head {
+  --scrim: linear-gradient(to top, rgba(12, 24, 30, 0.82), rgba(12, 24, 30, 0.45));
+  padding: clamp(3rem, 2rem + 5vw, 6rem) max(var(--gutter), calc((100% - var(--max)) / 2)) clamp(2rem, 1rem + 3vw, 3rem);
+}
+
+.portal-head h1 {
+  font-size: var(--t-hero);
+}
+
+.portal-head p {
+  margin-top: 0.6rem;
+  font-size: var(--t-md);
+}
+
+.portal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.portal-body {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: clamp(2rem, 1rem + 3vw, 4rem);
+  align-items: start;
+  max-width: calc(var(--max) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: clamp(2rem, 1rem + 4vw, 4rem) var(--gutter);
+}
+
+.portal-plan h2 {
+  font-size: var(--t-xl);
+}
+
+.portal-days {
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portal-day {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: 1rem;
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+.portal-date {
+  font-family: var(--display);
+  font-weight: 600;
+}
+
+.portal-date span {
+  display: block;
+  font-size: var(--t-sm);
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.portal-day h3 {
+  font-size: var(--t-lg);
+}
+
+.portal-day ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portal-day ul li {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+}
+
+.portal-time {
+  font-family: var(--display);
+  font-size: var(--t-sm);
+  line-height: 1.8;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.portal-side {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.portal-panel {
+  padding: 1.4rem;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.portal-panel h2 {
+  font-size: var(--t-lg);
+}
+
+.portal-count {
+  margin-top: 0.25rem;
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
+}
+
+.booking-list,
+.todo-list,
+.message-list {
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.booking {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+.booking-what {
+  font-family: var(--display);
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.booking-when,
+.booking-note {
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
+}
+
+.booking-code {
+  margin-left: 0.5rem;
+  font-family: var(--display);
+  white-space: nowrap;
+}
+
+.booking-status {
+  flex: none;
+  padding: 0.15rem 0.65rem;
+  border-radius: 999px;
+  background: #dcebe6;
+  color: #17474f;
+  font-family: var(--display);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.booking-status.is-waiting {
+  background: #f8e8c3;
+  color: #5c4205;
+}
+
+.todo-list label {
+  display: flex;
+  gap: 0.7rem;
+  padding: 0.5rem 0;
+  cursor: pointer;
+}
+
+.todo-list input {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  margin-top: 0.2rem;
+  accent-color: var(--petrol);
+}
+
+.todo-list input:checked + span {
+  color: var(--ink-soft);
+  text-decoration: line-through;
+}
+
+.message-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.message {
+  max-width: 90%;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.message.is-advisor {
+  justify-self: end;
+  border-color: transparent;
+  background: var(--mist);
+}
+
+.message-from {
+  font-family: var(--display);
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.message-from span {
+  margin-left: 0.5rem;
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.message-form {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  margin-top: 1.25rem;
+}
+
+.message-form .field {
+  width: 100%;
+}
+
+.portal-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  max-width: calc(var(--max) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: 0 var(--gutter) clamp(3rem, 2rem + 4vw, 5rem);
+}
+
+.portal-cta h2 {
+  font-size: var(--t-xl);
+}
+
+.portal-teaser {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(2rem, 1rem + 4vw, 5rem);
+  align-items: center;
+}
+
+.portal-teaser h2 + p {
+  max-width: 44ch;
+  margin: 1rem 0 1.75rem;
+  font-size: var(--t-md);
+  color: var(--ink-soft);
+}
+
+.portal-preview-title {
+  font-family: var(--serif);
+  font-size: var(--t-lg);
+  font-weight: 500;
+}
+
+.portal-preview-title span {
+  display: block;
+  font-family: var(--display);
+  font-size: var(--t-sm);
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.portal-preview-note {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rule);
+  font-size: var(--t-sm);
+  font-style: italic;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 860px) {
+  .portal-body,
+  .portal-teaser {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .portal-day {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.4rem;
+  }
+
+  .portal-date span {
+    display: inline;
+    margin-left: 0.5rem;
+  }
+}
+
+/* On paper: the plan and the bookings, nothing else. */
+@media print {
+  body:has(gta-portal) gta-header,
+  body:has(gta-portal) gta-footer,
+  .portal-actions,
+  .portal-messages,
+  .portal-cta {
+    display: none;
+  }
+
+  .portal-body {
+    display: block;
+    padding: 1rem 0;
+  }
+
+  .portal-side {
+    margin-top: 1.5rem;
+  }
+
+  .portal-head {
+    padding: 1rem 0;
+    background: none;
+    color: var(--ink);
+  }
+
+  .portal-head::before,
+  .portal-head .backdrop {
+    display: none;
+  }
+
+  .portal-day,
+  .booking {
+    break-inside: avoid;
+  }
+}

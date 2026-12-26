@@ -119,5 +119,25 @@ try {
     assert.ok(await page.inputValue("[name=time-zone]"), "the time zone survives the reset");
     await t.done(); ok("contact form: blocks empty input, keeps the form after a failure, and confirms a good send");
   }
+  // ---------- sample client portal ----------
+  {
+    const t = await open("/sample-trip/");
+    const { page } = t;
+    const sent = [];
+    page.on("request", (request) => request.method() !== "GET" && sent.push(request.url()));
+    await page.locator(".portal-demo").filter({ hasText: "This is a demo" }).waitFor();
+    assert.equal(await page.textContent("[data-todo-count]"), "2 of 5 done");
+    await page.locator(".todo-list input").nth(2).check();
+    assert.equal(await page.textContent("[data-todo-count]"), "3 of 5 done", "ticking a task updates the count");
+    await page.fill("[name=reply]", "<img src=x> hello");
+    await page.click(".message-form button");
+    assert.match(await page.textContent(".message:last-child"), /not sent.*<img src=x> hello/, "a message is added as plain text and marked as not sent");
+    assert.equal(await page.locator(".message img").count(), 0);
+    await page.evaluate(() => { window.print = () => { window.printed = true; }; });
+    await page.click("[data-action=print]");
+    assert.ok(await page.evaluate(() => window.printed), "the print button prints");
+    assert.deepEqual(sent, [], "the demo sends nothing");
+    await t.done(); ok("sample portal: demo notice, checklist count, local messages, print");
+  }
 } finally { await browser.close(); stop(); }
 console.log("behaviour checks passed");

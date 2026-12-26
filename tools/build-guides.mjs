@@ -2,7 +2,7 @@
 // Writes the pages that are generated from the data in public/js:
 //   public/destinations/index.html        (all destinations)
 //   public/destinations/<slug>/index.html (one guide each)
-//   public/field-notes/, public/packing/ and public/privacy/
+//   public/field-notes/, public/packing/, public/sample-trip/ and public/privacy/
 // Each page is a thin shell: <title>, description, and the component tags.
 // The guide content itself renders from js/destinations.js in the browser.
 // Runs in every `npm run build`.
@@ -206,6 +206,22 @@ await writeFile(
     <section class="essentials">
       <gta-essentials data-from="essentials"></gta-essentials>
     </section>`,
+  })
+);
+
+// The sample client portal.
+await mkdir(join(root, "sample-trip"), { recursive: true });
+await writeFile(
+  join(root, "sample-trip", "index.html"),
+  page({
+    depth: 1,
+    title: `Sample trip page | ${site.name}`,
+    description: "A demo of the private page each client gets: the plan by day, bookings, a checklist and messages.",
+    themeColor: "#14262E",
+    path: "sample-trip/",
+    image: "img/og/london.jpg",
+    main: `    <gta-portal data-from="sampleTrip"></gta-portal>
+    <noscript><h1>Sample trip page</h1><p>This demo needs JavaScript.</p></noscript>`,
   })
 );
 

@@ -6,6 +6,7 @@ import { destinations, destinationOrder, regions } from "./destinations.js";
 import { notes } from "./notes.js";
 import { testimonials } from "./testimonials.js";
 import { backdrops } from "./backdrops.js";
+import { sampleTrip } from "./sample-trip.js";
 import { travelInfo, essentials } from "./travel-info.js";
 
 // Merge the extra guide sections (hurricane cautions, advisories, airlines,
@@ -52,6 +53,7 @@ export const content = {
       { label: "LinkedIn", href: "https://www.linkedin.com/in/christopher-fickess-223a17182/", external: true },
       { label: "GitHub", href: "https://github.com/christopherfickess", external: true },
       { label: "Travel essentials", href: "packing/" },
+      { label: "Sample client page", href: "sample-trip/" },
       { label: "Privacy", href: "privacy/" },
       { label: "More projects", href: "https://fickess.starlight-dogfood.me/projects/", external: true },
     ],
@@ -72,7 +74,7 @@ export const content = {
   steps: [
     { title: "Planning call", text: "Thirty minutes on where, when, budget, and pace: how early you like to start and how much you want to see." },
     { title: "Draft itinerary", text: "Within a week you get a day-by-day plan with stays, travel times, and reservations to make. Revise it as often as you need." },
-    { title: "Bookings", text: "Flights, hotels, transfers, and tours get booked and confirmed, with every confirmation in one shared document." },
+    { title: "Bookings", text: "Flights, hotels, transfers, and tours get booked and confirmed, with every confirmation on your own trip page." },
     { title: "While you're away", text: "One contact for delays, changes, and where to eat tonight. You message, Gredin sorts it out." },
   ],
 
@@ -99,7 +101,7 @@ export const content = {
 
   quote: {
     title: "Ready to plan the trip?",
-    points: ["A day-by-day plan within a week", "Every booking confirmed in one document", "Someone to message while you travel"],
+    points: ["A day-by-day plan within a week", "Every booking on one page", "Someone to message while you travel"],
     cta: { label: "Book a free planning call", href: "#contact" },
   },
 
@@ -112,6 +114,7 @@ export const content = {
     { term: "Seeing or deleting your details", text: "Send a message through the contact form from the same email address, and ask for a copy or for your messages to be deleted." },
   ],
 
+  sampleTrip,
   backdrops,
   notes,
   testimonials,

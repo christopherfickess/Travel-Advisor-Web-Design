@@ -97,6 +97,7 @@ public/                       everything that is published
   index.html                  home: hero, how it works, destinations, contact form
   destinations/               all destinations, and one guide each (generated)
   field-notes/, packing/      notes and travel essentials         (generated)
+  sample-trip/                demo of a client's private trip page (generated)
   privacy/                    what the contact form collects      (generated)
   sitemap.xml, robots.txt     for search engines                  (generated)
   _headers                    security headers
@@ -105,6 +106,7 @@ public/                       everything that is published
   js/data.js                  site settings and home page content
   js/destinations.js          destination content (one entry per city)
   js/travel-info.js           advisories, hurricane season, airlines, shopping, packing
+  js/sample-trip.js           the made-up trip on the demo page
   js/notes.js                 field notes
   js/testimonials.js          empty until there are real quotes; never invent them
   js/core.js                  Component base class, html`` escaping, link()
@@ -195,6 +197,8 @@ as a custom tag that reads its content by path via `data-from`:
 | `<gta-places>` | `PlaceList` | neighbourhoods (extends `DefinitionList`) |
 | `<gta-facts>` | `FactList` | "Before you go" (extends `DefinitionList`) |
 | `<gta-included>` | `IncludedList` | what every booking covers (extends `DefinitionList`) |
+| `<gta-portal>` | `ClientPortal` | the sample client page: days, bookings, checklist, messages. A demo, so nothing is saved or sent |
+| `<gta-portal-preview>` | `PortalPreview` | a few of its bookings, on the home page |
 
 `ContactForm` is a plain class (not a custom element) that wraps the
 static form; it sends it without leaving the page, offers call days from
