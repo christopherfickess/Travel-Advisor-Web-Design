@@ -14,7 +14,7 @@ import { GuidePage } from "./components/guide-page.js";
 import { PhotoHero } from "./components/photo-hero.js";
 import { DayTrips } from "./components/day-trips.js";
 import { PhotoGallery } from "./components/photo-gallery.js";
-import { ProofStrip, DestinationPills, Faq, FeaturedTrips, QuoteBlock } from "./components/home-extras.js";
+import { ProofStrip, DestinationPills, Faq, FeaturedTrips, About, QuoteBlock } from "./components/home-extras.js";
 import { MonthPicker, Testimonials, NoteList, NotePage, Essentials } from "./components/explore.js";
 import { ClientPortal, PortalPreview } from "./components/client-portal.js";
 import { ContactForm } from "./components/contact-form.js";
@@ -42,6 +42,7 @@ setStore(content);
   DestinationPills,
   Faq,
   FeaturedTrips,
+  About,
   QuoteBlock,
   MonthPicker,
   Testimonials,

@@ -74,6 +74,33 @@ export class FeaturedTrips extends Component {
   }
 }
 
+// <gta-about data-from="about">
+// Who plans the trip, beside photos from our own visits.
+export class About extends Component {
+  static tag = "gta-about";
+
+  render(about) {
+    return html`
+      <div class="about">
+        <div class="about-copy">
+          <h2>${about.title}</h2>
+          ${about.text.map((paragraph) => html`<p>${paragraph}</p>`)}
+          <a class="link" href="${link(about.link.href)}">${about.link.label}</a>
+        </div>
+        <div class="about-photos">
+          ${about.photos.map(
+            (photo) => html`<a href="${link(`destinations/${photo.slug}/`)}"><figure>${new Photo(photo).tag({ className: "about-photo", sizes: "(max-width: 860px) 100vw, 560px" })}<figcaption>${photo.caption}</figcaption></figure></a>`
+          )}
+        </div>
+      </div>
+    `;
+  }
+
+  afterRender() {
+    Photo.applyPositions(this);
+  }
+}
+
 // <gta-quote data-from="quote">
 // A closing call to action with what you get.
 export class QuoteBlock extends Component {

@@ -88,10 +88,32 @@ export const content = {
   // Guides shown as sample trips on the home page.
   featuredTrips: ["paris", "new-york", "antigua"],
 
+  // Who plans the trip. Only say what is true: add a name, a story or a
+  // portrait here once there is a real one.
+  about: {
+    title: "Planned from experience",
+    text: [
+      "Every place on this site is one we have been to. The photos in the guides are from our own visits, and fares, tickets, and entry rules were last checked in November 2026.",
+      "You deal with one person from the first call to the flight home, so nobody has to be told your plans twice.",
+    ],
+    link: { label: "See the guides", href: "destinations/" },
+    photos: [
+      { slug: "antigua", caption: "Sunset in Antigua", file: "img/antigua/antigua-sunset-bay", width: 1600, height: 646, alt: "The sun setting over a bay in Antigua, with a sailing boat at anchor", position: "50% 50%" },
+      { slug: "paris", caption: "Notre-Dame at night", file: "img/paris/paris-notre-dame-night", width: 1600, height: 1200, alt: "The towers of Notre-Dame lit up at night", position: "50% 50%" },
+      { slug: "new-york", caption: "Central Park in the fall", file: "img/new-york/nyc-central-park", width: 1600, height: 844, alt: "Autumn trees around a pond in Central Park", position: "50% 50%" },
+    ],
+  },
+
+  // What the client pays. There are no amounts because no fee has been set.
+  fees: [
+    { term: "The planning call", text: "Free, about thirty minutes, and you can stop there." },
+    { term: "The planning", text: "A fee quoted in writing after the call. Nothing is charged until you agree to it." },
+    { term: "The trip itself", text: "Paid directly to the airlines, hotels, and tour companies, so you see every price." },
+  ],
+
   // The questions people hesitate over. How the service works is already in
-  // steps above, so it isn't repeated here.
+  // steps above and the cost in fees below, so they aren't repeated here.
   faq: [
-    { q: "What does it cost?", a: "The planning call is free. After it you get a written quote, and no work starts and nothing is charged until you agree to it." },
     { q: "Who holds my money?", a: "The airlines, hotels, and tour companies do. You pay them directly by card, so the bookings are in your name and your card's protections apply." },
     { q: "What if I have to cancel?", a: "Each booking follows its own provider's rules. Your plan shows the last day to cancel each one for free, and Gredin handles the cancellations for you." },
     { q: "Do I need travel insurance?", a: "It is worth having for any trip with prepaid bookings, and more so for the Caribbean in hurricane season. Buy it soon after your first booking, because some cover depends on how early you buy." },
