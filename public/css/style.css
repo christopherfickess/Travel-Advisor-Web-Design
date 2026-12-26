@@ -2819,6 +2819,35 @@ gta-months {
   background: var(--scrim);
 }
 
+/* How each shared photo crops. */
+[data-backdrop="home"] {
+  object-position: 52% 40%;
+}
+
+[data-backdrop="how"] {
+  object-position: 70% 70%;
+}
+
+[data-backdrop="quote"] {
+  object-position: 50% 40%;
+}
+
+[data-backdrop="contact"] {
+  object-position: 45% 50%;
+}
+
+[data-backdrop="destinations"] {
+  object-position: 50% 62%;
+}
+
+[data-backdrop="field-notes"] {
+  object-position: 50% 45%;
+}
+
+[data-backdrop="packing"] {
+  object-position: 50% 48%;
+}
+
 /* Edge to edge, with the content still in the page's column. */
 main > .has-backdrop,
 .note-head {
@@ -2834,8 +2863,8 @@ main > .has-backdrop,
 /* home hero */
 .hero.has-backdrop {
   --scrim:
-    linear-gradient(to right, rgba(12, 24, 30, 0.72) 0%, rgba(12, 24, 30, 0.45) 55%, rgba(12, 24, 30, 0.15) 100%),
-    linear-gradient(to top, rgba(12, 24, 30, 0.45), rgba(12, 24, 30, 0.1) 60%);
+    linear-gradient(to right, rgba(12, 24, 30, 0.7) 0%, rgba(12, 24, 30, 0.55) 35%, rgba(12, 24, 30, 0.05) 85%),
+    linear-gradient(to top, rgba(12, 24, 30, 0.4), rgba(12, 24, 30, 0.05) 60%);
   min-height: min(88vh, 860px);
 }
 
@@ -2870,7 +2899,7 @@ main > .has-backdrop,
 
 /* how it works */
 .how.has-backdrop {
-  --scrim: linear-gradient(rgba(12, 24, 30, 0.76), rgba(12, 24, 30, 0.76));
+  --scrim: linear-gradient(rgba(12, 24, 30, 0.64), rgba(12, 24, 30, 0.64));
 }
 
 .has-backdrop .steps p,
@@ -2920,7 +2949,7 @@ main > .page-head.has-backdrop,
 
 @media (max-width: 860px) {
   .hero.has-backdrop {
-    --scrim: linear-gradient(rgba(12, 24, 30, 0.35), rgba(12, 24, 30, 0.62) 30%, rgba(12, 24, 30, 0.5));
+    --scrim: linear-gradient(rgba(12, 24, 30, 0.5), rgba(12, 24, 30, 0.6) 15%, rgba(12, 24, 30, 0.6) 35%, rgba(12, 24, 30, 0.35));
   }
 
   .contact.has-backdrop {

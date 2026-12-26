@@ -40,10 +40,11 @@ function ogTags({ title, description, path, image }) {
 // A scenic photo behind a header or band. It is written into the HTML, so it
 // shows without waiting for a script. eager is for the one at the top of a page.
 function backdrop(name, { eager = false } = {}) {
-  const { file, width, height } = backdrops[name];
+  const { file, width, height, tall } = backdrops[name];
+  const sizes = tall ? "(max-width: 860px) 160vw, 100vw" : "100vw";
   const url = (w) => `${site.base}${file}-${w}.webp`;
   const srcset = [640, 960, 1600].map((w) => `${url(w)} ${Math.min(w, width)}w`).join(", ");
-  return `<img class="backdrop" data-backdrop="${esc(name)}" src="${esc(url(960))}" srcset="${esc(srcset)}" sizes="100vw" width="${width}" height="${height}" alt="" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" />`;
+  return `<img class="backdrop" data-backdrop="${esc(name)}" src="${esc(url(960))}" srcset="${esc(srcset)}" sizes="${sizes}" width="${width}" height="${height}" alt="" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" />`;
 }
 
 // The hero photo is put on the page by a script, so the browser would only find it late (a 5 s largest paint on a throttled phone).
