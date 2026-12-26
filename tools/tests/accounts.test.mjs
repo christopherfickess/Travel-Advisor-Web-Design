@@ -14,6 +14,7 @@ import { deviceName } from "../../worker/account/sessions.js";
 import worker from "../../worker/index.js";
 
 const SITE = "https://travel.example";
+const EMAIL = "sam@example.com";
 const folder = mkdtempSync(join(tmpdir(), "accounts-"));
 let platform;
 let env;
@@ -104,18 +105,18 @@ test("adding a passkey needs a session, and a recent sign-in", async () => {
 
 test("a passkey answer without a waiting challenge is refused", async () => {
   assert.equal((await post("/sign-in", { id: "x" })).status, 400);
-  assert.equal((await post("/sign-up", { id: "x" })).status, 400);
+  assert.equal((await post("/sign-up", { email: EMAIL, passkey: { id: "x" } })).status, 400);
   const asked = await post("/sign-in/options");
-  assert.equal((await post("/sign-up", { id: "x" }, { cookie: cookieOf(asked) })).status, 400, "a sign-in challenge can't be used to sign up");
+  assert.equal((await post("/sign-up", { email: EMAIL, passkey: { id: "x" } }, { cookie: cookieOf(asked) })).status, 400, "a sign-in challenge can't be used to sign up");
 });
 
 test("usernames are simple, and nobody can take somebody else's", async () => {
-  const options = await (await post("/sign-up/options", { username: " Sam.Lee " })).json();
+  const options = await (await post("/sign-up/options", { email: EMAIL, username: " Sam.Lee " })).json();
   assert.equal(options.user.name, "Sam.Lee");
   assert.equal(options.authenticatorSelection.userVerification, "required");
   for (const username of ["", "ab", "x".repeat(31), "Sam Lee", "<b>Sam</b>", "-sam", "pat", "PAT"]) {
-    assert.equal((await post("/sign-up/options", { username })).status, 400, username);
-    assert.equal((await post("/sign-up/password", { username, password: "correct horse battery" })).status, 400, username);
+    assert.equal((await post("/sign-up/options", { email: EMAIL, username })).status, 400, username);
+    assert.equal((await post("/sign-up/password", { email: EMAIL, username, password: "correct horse battery" })).status, 400, username);
   }
 });
 
@@ -253,7 +254,7 @@ test("the data download has no secrets, and deleting the account leaves nothing"
 
 // ---------- passwords ----------
 const PASSWORD = "correct horse battery";
-const signUp = (username, password = PASSWORD) => post("/sign-up/password", { username, password });
+const signUp = (username, password = PASSWORD) => post("/sign-up/password", { email: EMAIL, username, password });
 const logIn = (username, password = PASSWORD) => post("/sign-in/password", { username, password });
 
 test("password hashes are salted, slow settings are stored with them, and they check", () => {
@@ -430,4 +431,40 @@ test("the contact form still works signed out and when the database is down", as
   const cookie = await signIn();
   env.DB = { prepare: () => { throw new Error("D1_ERROR"); } };
   assert.equal((await ask(cookie)).status, 200);
+});
+
+test("sign-up needs an email address, and keeps the optional details", async () => {
+  const signUpWith = (details) => post("/sign-up/password", { username: "Sam", password: PASSWORD, ...details });
+  for (const email of [undefined, "", "sam", "sam@home", "a b@example.com", `${"x".repeat(250)}@example.com`]) {
+    assert.equal((await signUpWith({ email })).status, 400, String(email));
+    assert.equal((await post("/sign-up/options", { username: "Sam", email })).status, 400, String(email));
+  }
+  assert.equal((await signUpWith({ email: EMAIL, phone: "call me" })).status, 400);
+  assert.equal((await signUpWith({ email: EMAIL, city: "x".repeat(101) })).status, 400);
+  const cookie = cookieOf(await signUpWith({ email: ` ${EMAIL} `, fullName: "Sam\nLee", phone: "+1 (555) 010-0199" }));
+  const expected = { email: EMAIL, fullName: "Sam Lee", phone: "+1 (555) 010-0199", city: "", airport: "" };
+  assert.deepEqual((await (await get(cookie)).json()).profile, expected);
+  const data = await worker.fetch(new Request(`${SITE}/api/account/data`, { headers: { cookie } }), env);
+  assert.deepEqual((await data.json()).details, expected);
+  assert.equal((await post("/delete", {}, { cookie })).status, 200);
+  assert.equal((await env.DB.prepare("SELECT COUNT(*) AS count FROM profiles").first()).count, 0);
+});
+
+test("an account without an email still works, and can add and change one", async () => {
+  assert.equal((await post("/profile", { email: EMAIL })).status, 401);
+  const cookie = await signIn();
+  assert.equal((await (await get(cookie)).json()).profile, null);
+  assert.equal((await post("/profile", { email: "" }, { cookie })).status, 400);
+  for (const airport of ["DEN", "SEA"]) {
+    assert.equal((await post("/profile", { email: EMAIL, airport }, { cookie })).status, 200);
+    assert.equal((await (await get(cookie)).json()).profile.airport, airport);
+  }
+});
+
+test("an email address doesn't sign in, and sign-up doesn't say that one is in use", async () => {
+  await signUp("Sam");
+  const answer = await logIn(EMAIL);
+  assert.equal(answer.status, 400);
+  assert.match((await answer.json()).error, /username, not your email/);
+  assert.equal((await signUp("Alex")).status, 200);
 });

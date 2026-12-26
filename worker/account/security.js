@@ -4,6 +4,7 @@ import { ApiError, clearCookie, json, tidyText } from "./http.js";
 import { acceptPasskey, askForPasskey, clearChallenge } from "./passkeys.js";
 import { acceptPassword, hasPassword, newPassword } from "./passwords.js";
 import { readPhoto } from "./photo.js";
+import { readProfile } from "./profile.js";
 import { newRecoveryCodes } from "./recovery.js";
 import { endSession, findSession, markVerified, requireFreshSession, requireSession, SESSION_COOKIE } from "./sessions.js";
 import { listTrips } from "./trips.js";
@@ -143,6 +144,7 @@ export async function downloadData(request, env) {
   const withDates = ({ id, current, createdAt, lastUsedAt, lastSeenAt, ...rest }) => ({ ...rest, created: asDate(createdAt), lastUsed: asDate(lastUsedAt ?? lastSeenAt) });
   return json({
     username: session.user_name,
+    details: await readProfile(env, session.user_id),
     photo: photo ? `data:${photo.type};base64,${Buffer.from(photo.data).toString("base64")}` : null,
     created: asDate(session.user_created_at),
     passkeys: access.passkeys.map(withDates),

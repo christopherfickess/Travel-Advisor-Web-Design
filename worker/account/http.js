@@ -28,6 +28,16 @@ export async function readJson(request) {
   throw new ApiError(400, "The request couldn't be read.");
 }
 
+// Also used by the contact form.
+export const EMAIL_PATTERN = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
+
+// One line of text that may be left empty. what names it in the error, like "home city".
+export function optionalText(value, maxLength, what) {
+  const text = String(value ?? "").replace(/[\s\p{C}]+/gu, " ").trim();
+  if (text.length > maxLength) throw new ApiError(400, `That ${what} is too long. Use up to ${maxLength} characters.`);
+  return text;
+}
+
 // One line of text that somebody typed. what names it in the error, like "a name for the account".
 export function tidyText(value, maxLength, what) {
   const text = String(value ?? "").replace(/[\s\p{C}]+/gu, " ").trim();

@@ -2,6 +2,7 @@ import { html, link, resolve } from "../core.js";
 import { callAccount } from "../lib/account-api.js";
 import { setAccountHint } from "../lib/account-hint.js";
 import { createPasskey, passkeysWork, usePasskey } from "../lib/passkeys.js";
+import { emailField, optionalFields, typedProfile } from "../lib/profile-fields.js";
 import { squarePhoto } from "../lib/profile-photo.js";
 import { AccountView } from "./account-view.js";
 import { personIcon, profilePhoto } from "./person-icon.js";
@@ -117,12 +118,14 @@ export class AccountPage extends AccountView {
         <h2 id="sign-up-title" tabindex="-1">Create account</h2>
         <form data-form="sign-up">
           <label class="field"><span>Username</span><input name="username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9._\\-]+" title="Letters, numbers, dots, dashes and underscores" autocomplete="username" autocapitalize="none" spellcheck="false" /></label>
+          ${emailField()}
           ${this.newPasswordField()}
+          ${optionalFields()}
           <button class="btn" type="submit">Create account</button>
         </form>
         <p class="account-or"><span>or</span></p>
         <button class="btn btn-ghost" type="button" data-action="passkey">Use a passkey instead</button>
-        <p class="account-hint">Pick a username first. A passkey signs you in with your fingerprint, face or screen lock, so there is no password to remember.</p>
+        <p class="account-hint">Fill in a username and email first, and leave the passwords empty. A passkey signs you in with your fingerprint, face or screen lock, so there is no password to remember.</p>
       </section>
       <p class="account-next">Already have an account? <a href="#sign-in">Sign in</a></p>
     `);
@@ -130,12 +133,15 @@ export class AccountPage extends AccountView {
       this.signedOut = false;
       this.showRecoveryCodes(recoveryCodes, { done: "Go to my account" });
     };
-    this.onSubmit("sign-up", async ({ username, password }) => finish(await callAccount("/sign-up/password", { username: username.value, password: password.value })));
+    this.onSubmit("sign-up", async (fields) => finish(await callAccount("/sign-up/password", { username: fields.username.value, password: fields.password.value, ...typedProfile(fields) })));
     this.onClick("passkey", async () => {
-      const { username } = this.view.querySelector("form").elements;
-      if (!username.reportValidity()) return;
+      const fields = this.view.querySelector("form").elements;
+      // Everything but the passwords has to be right.
+      if (![fields.username, fields.email, fields.phone].every((input) => input.reportValidity())) return;
       this.checkPasskeys();
-      finish(await callAccount("/sign-up", await createPasskey(await callAccount("/sign-up/options", { username: username.value }))));
+      const profile = typedProfile(fields);
+      const passkey = await createPasskey(await callAccount("/sign-up/options", { username: fields.username.value, ...profile }));
+      finish(await callAccount("/sign-up", { passkey, ...profile }));
     });
   }
 
@@ -250,6 +256,27 @@ export class AccountPage extends AccountView {
     `;
   }
 
+  details(profile) {
+    const rows = profile ? [["Email", profile.email], ["Full name", profile.fullName], ["Phone", profile.phone], ["Home city", profile.city], ["Preferred airport", profile.airport]] : [];
+    return html`
+      <section class="portal-panel" aria-labelledby="details-title">
+        <h2 id="details-title">Your details</h2>
+        ${profile ? "" : html`<p>This account has no email address yet.</p>`}
+        <dl class="account-details">
+          ${rows.map(([name, value]) => html`<div><dt>${name}</dt><dd>${value || "Not added"}</dd></div>`)}
+        </dl>
+        <details>
+          <summary>${profile ? "Edit details" : "Add your details"}</summary>
+          <form data-form="profile">
+            ${emailField(profile?.email)}
+            ${optionalFields(profile ?? {})}
+            <button class="btn btn-small" type="submit">Save details</button>
+          </form>
+        </details>
+      </section>
+    `;
+  }
+
   showAccount(account, options) {
     this.account = account;
     this.show(html`
@@ -273,6 +300,7 @@ export class AccountPage extends AccountView {
       </section>
       ${this.savedTrips(account.trips)}
       ${this.pastRequests(account.requests)}
+      ${this.details(account.profile)}
     `, options);
     account.trips.forEach(({ id, version }, index) => {
       this.onSubmit(`trip-${index}`, async ({ dates, notes }) => {
@@ -299,6 +327,11 @@ export class AccountPage extends AccountView {
         this.say("Removed from your account. The email we received stays in our inbox.");
       })
     );
+    this.onSubmit("profile", async (fields) => {
+      await callAccount("/profile", typedProfile(fields));
+      await this.load();
+      this.say("Your details are saved.");
+    });
     const picker = this.view.querySelector("[data-photo]");
     picker.addEventListener("change", () =>
       this.run(picker, async () => {

@@ -71,12 +71,22 @@ try {
     await heading("Create account");
     await page.click("[data-form=sign-up] [type=submit]");
     await page.fill("[name=username]", "Pat");
+    await page.fill("[name=email]", "pat@example.com");
     await page.fill("[name=password]", "pat pat pat pat");
+    await page.fill("[name=passwordAgain]", "pat pat pat pta");
+    await page.locator("[data-password-match]", { hasText: "don't match yet" }).waitFor();
+    await page.click("[data-form=sign-up] [type=submit]");
+    assert.ok(await page.locator("[name=passwordAgain]:invalid").count(), "different passwords can't be sent");
+    assert.equal(await page.textContent(".account-status"), "");
+    await page.fill("[name=passwordAgain]", "pat pat pat pat");
+    await page.locator("[data-password-match]", { hasText: "passwords match" }).waitFor();
     await page.click("[data-form=sign-up] [type=submit]");
     await status("easy to guess");
     await page.fill("[name=password]", PASSWORD);
+    await page.fill("[name=passwordAgain]", PASSWORD);
     await page.check("[data-show-password]");
-    assert.equal(await page.getAttribute("[name=password]", "type"), "text");
+    for (const name of ["password", "passwordAgain"]) assert.equal(await page.getAttribute(`[name=${name}]`, "type"), "text");
+    await page.fill("[name=airport]", "DEN");
     await page.click("[data-form=sign-up] [type=submit]");
     await heading("Save your recovery codes");
     codes = await page.locator(".code-list code").allTextContents();
@@ -107,6 +117,18 @@ try {
     await page.click("[data-form=sign-in] [type=submit]");
     await heading("Hello, Pat");
     ok("signing out and back in with the password works, and a wrong one doesn't");
+  }
+  {
+    const { page, status } = phone;
+    const details = page.locator(".account-details");
+    assert.match(await details.textContent(), /pat@example\.com[\s\S]*Not added[\s\S]*DEN/);
+    await page.click("summary:text('Edit details')");
+    await page.fill("[name=phone]", "+1 (555) 010-0199");
+    await page.fill("[name=city]", "<b>Denver</b>");
+    await page.click("[data-form=profile] [type=submit]");
+    await status("details are saved");
+    assert.match(await details.textContent(), /\+1 \(555\) 010-0199[\s\S]*<b>Denver<\/b>/);
+    ok("the details from sign-up show in the account and can be changed");
   }
   {
     const { page, status } = phone;
@@ -149,6 +171,7 @@ try {
     const { page, heading, status } = laptop;
     await page.click(".account-start a[href='#sign-up']");
     await page.fill("[name=username]", "PAT");
+    await page.fill("[name=email]", "sam@example.com");
     await page.click("[data-action=passkey]");
     await status("taken");
     await page.fill("[name=username]", "Sam");
@@ -166,6 +189,7 @@ try {
     await page.click("[data-form=recover] button");
     await heading("Choose a new password");
     await page.fill("[name=password]", PASSWORD + " staple");
+    await page.fill("[name=passwordAgain]", PASSWORD + " staple");
     await page.click("[data-form=new-password] [type=submit]");
     await status("new password is saved");
     await heading("Hello, Pat");

@@ -3975,3 +3975,67 @@ gta-save-trip {
 .account h2 + .security-list {
   margin-top: 1rem;
 }
+
+.account-optional {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 1rem;
+  width: 100%;
+  margin: 0;
+  padding: 1rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.account-optional legend {
+  float: left;
+  grid-column: 1 / -1;
+  padding: 0;
+  font-family: var(--display);
+  font-weight: 600;
+}
+
+.account-optional legend span {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+[data-password-match]:empty {
+  display: none;
+}
+
+.account-details {
+  display: grid;
+  gap: 0.6rem;
+  margin: 1rem 0 0;
+}
+
+.account-details div {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.account-details dt {
+  color: var(--ink-soft);
+}
+
+.account-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.account-details:empty {
+  display: none;
+}
+
+@media (max-width: 480px) {
+  .account-details div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+.portal-demo a {
+  color: inherit;
+}
