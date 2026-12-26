@@ -12,7 +12,8 @@ export async function callAccount(path = "", body) {
   try {
     answer = await response.json();
   } catch {
-    throw new Error(UNAVAILABLE);
+    // Not from the accounts code: Cloudflare refused the request or failed. The number says which.
+    throw new Error(`${UNAVAILABLE} (Error ${response.status})`);
   }
   if (!response.ok) throw Object.assign(new Error(answer.error || UNAVAILABLE), { code: answer.code, field: answer.field });
   return answer;

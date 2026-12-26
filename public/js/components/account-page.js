@@ -428,8 +428,11 @@ export class AccountPage extends AccountView {
     const picker = this.view.querySelector("[data-photo]");
     picker.addEventListener("change", () =>
       this.run(picker, async () => {
-        if (!picker.files[0]) return;
-        await callAccount("/photo", await squarePhoto(picker.files[0]));
+        const [file] = picker.files;
+        if (!file) return;
+        this.say("Saving your photo\u2026");
+        picker.value = ""; // so the same photo can be picked again
+        await callAccount("/photo", await squarePhoto(file));
         await this.load();
         this.say("Photo saved.");
       })
