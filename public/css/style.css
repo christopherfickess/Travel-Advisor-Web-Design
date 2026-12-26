@@ -2787,7 +2787,7 @@ gta-months {
 }
 
 /* ==========================================================
-   v2.3 - photo backdrops: a scenic photo behind the page
+   v2.3 - photo backdrops: a travel photo behind the page
    headers, the dark bands and the contact form. The photos are
    chosen in js/backdrops.js. A dark layer over each one keeps
    white text readable.
@@ -2821,23 +2821,23 @@ gta-months {
 
 /* How each shared photo crops. */
 [data-backdrop="home"] {
-  object-position: 52% 40%;
+  object-position: 50% 45%;
 }
 
 [data-backdrop="how"] {
-  object-position: 70% 70%;
-}
-
-[data-backdrop="quote"] {
   object-position: 50% 40%;
 }
 
+[data-backdrop="quote"] {
+  object-position: 60% 60%;
+}
+
 [data-backdrop="contact"] {
-  object-position: 45% 50%;
+  object-position: 50% 50%;
 }
 
 [data-backdrop="destinations"] {
-  object-position: 50% 62%;
+  object-position: 50% 60%;
 }
 
 [data-backdrop="field-notes"] {
@@ -2845,7 +2845,7 @@ gta-months {
 }
 
 [data-backdrop="packing"] {
-  object-position: 50% 48%;
+  object-position: 50% 85%;
 }
 
 /* Edge to edge, with the content still in the page's column. */
@@ -2955,4 +2955,542 @@ main > .page-head.has-backdrop,
   .contact.has-backdrop {
     --scrim: linear-gradient(rgba(12, 24, 30, 0.6), rgba(12, 24, 30, 0.6));
   }
+}
+
+/* ==========================================================
+   v2.4 - privacy page and the note under the contact form.
+   ========================================================== */
+.form-note {
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
+}
+
+/* ==========================================================
+   v2.5 - the contact form as a short trip planner.
+   ========================================================== */
+.form-step {
+  display: grid;
+  gap: 1.1rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 1.5rem;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.form-step legend {
+  margin-bottom: 0.9rem;
+  padding: 0;
+  font-family: var(--serif);
+  font-size: var(--t-lg);
+  font-weight: 500;
+}
+
+.field {
+  align-content: start;
+}
+
+.field select {
+  width: 100%;
+  min-height: 3.1rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-base);
+}
+
+.field input[type="date"] {
+  min-height: 3.1rem;
+}
+
+.choice-label {
+  margin-bottom: 0.45rem;
+  font-family: var(--display);
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.choice {
+  position: relative;
+  cursor: pointer;
+}
+
+/* The real control covers the pill, so clicks, focus and keys all work. */
+.choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.choice span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--paper);
+  font-family: var(--display);
+  font-size: var(--t-sm);
+  font-weight: 500;
+}
+
+.choice input:hover + span {
+  border-color: var(--petrol);
+}
+
+.choice input:checked + span {
+  border-color: var(--petrol);
+  background: var(--petrol);
+  color: var(--paper);
+}
+
+.choice input:checked + span::before {
+  content: "\2713";
+  margin-right: 0.45rem;
+}
+
+.choice input:focus-visible + span {
+  outline: 3px solid var(--saffron);
+  outline-offset: 2px;
+}
+
+.contact.has-backdrop .contact-copy .contact-next {
+  font-size: var(--t-base);
+}
+
+/* ==========================================================
+   v2.6 - the sample client portal and its home page teaser.
+   ========================================================== */
+gta-portal,
+gta-portal-preview {
+  display: block;
+}
+
+gta-portal:not(:has(*)) {
+  min-height: 100vh;
+}
+
+gta-portal-preview:not(:has(*)) {
+  min-height: 420px;
+}
+
+.portal-demo {
+  padding: 0.7rem var(--gutter);
+  background: var(--saffron);
+  color: var(--ink);
+  font-size: var(--t-sm);
+  text-align: center;
+}
+
+.portal-head {
+  --scrim: linear-gradient(to top, rgba(12, 24, 30, 0.82), rgba(12, 24, 30, 0.45));
+  padding: clamp(3rem, 2rem + 5vw, 6rem) max(var(--gutter), calc((100% - var(--max)) / 2)) clamp(2rem, 1rem + 3vw, 3rem);
+}
+
+.portal-head h1 {
+  font-size: var(--t-hero);
+}
+
+.portal-head p {
+  margin-top: 0.6rem;
+  font-size: var(--t-md);
+}
+
+.portal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.portal-body {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: clamp(2rem, 1rem + 3vw, 4rem);
+  align-items: start;
+  max-width: calc(var(--max) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: clamp(2rem, 1rem + 4vw, 4rem) var(--gutter);
+}
+
+.portal-plan h2 {
+  font-size: var(--t-xl);
+}
+
+.portal-days {
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portal-day {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: 1rem;
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+.portal-date {
+  font-family: var(--display);
+  font-weight: 600;
+}
+
+.portal-date span {
+  display: block;
+  font-size: var(--t-sm);
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.portal-day h3 {
+  font-size: var(--t-lg);
+}
+
+.portal-day ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portal-day ul li {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+}
+
+.portal-time {
+  font-family: var(--display);
+  font-size: var(--t-sm);
+  line-height: 1.8;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.portal-side {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.portal-panel {
+  padding: 1.4rem;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.portal-panel h2 {
+  font-size: var(--t-lg);
+}
+
+.portal-count {
+  margin-top: 0.25rem;
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
+}
+
+.booking-list,
+.todo-list,
+.message-list {
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.booking {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+.booking-what {
+  font-family: var(--display);
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.booking-when,
+.booking-note {
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
+}
+
+.booking-code {
+  margin-left: 0.5rem;
+  font-family: var(--display);
+  white-space: nowrap;
+}
+
+.booking-status {
+  flex: none;
+  padding: 0.15rem 0.65rem;
+  border-radius: 999px;
+  background: #dcebe6;
+  color: #17474f;
+  font-family: var(--display);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.booking-status.is-waiting {
+  background: #f8e8c3;
+  color: #5c4205;
+}
+
+.todo-list label {
+  display: flex;
+  gap: 0.7rem;
+  padding: 0.5rem 0;
+  cursor: pointer;
+}
+
+.todo-list input {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  margin-top: 0.2rem;
+  accent-color: var(--petrol);
+}
+
+.todo-list input:checked + span {
+  color: var(--ink-soft);
+  text-decoration: line-through;
+}
+
+.message-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.message {
+  max-width: 90%;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.message.is-advisor {
+  justify-self: end;
+  border-color: transparent;
+  background: var(--mist);
+}
+
+.message-from {
+  font-family: var(--display);
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.message-from span {
+  margin-left: 0.5rem;
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.message-form {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  margin-top: 1.25rem;
+}
+
+.message-form .field {
+  width: 100%;
+}
+
+.portal-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  max-width: calc(var(--max) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: 0 var(--gutter) clamp(3rem, 2rem + 4vw, 5rem);
+}
+
+.portal-cta h2 {
+  font-size: var(--t-xl);
+}
+
+.portal-teaser {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(2rem, 1rem + 4vw, 5rem);
+  align-items: center;
+}
+
+.portal-teaser h2 + p {
+  max-width: 44ch;
+  margin: 1rem 0 1.75rem;
+  font-size: var(--t-md);
+  color: var(--ink-soft);
+}
+
+.portal-preview-title {
+  font-family: var(--serif);
+  font-size: var(--t-lg);
+  font-weight: 500;
+}
+
+.portal-preview-title span {
+  display: block;
+  font-family: var(--display);
+  font-size: var(--t-sm);
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.portal-preview-note {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rule);
+  font-size: var(--t-sm);
+  font-style: italic;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 860px) {
+  .portal-body,
+  .portal-teaser {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .portal-day {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.4rem;
+  }
+
+  .portal-date span {
+    display: inline;
+    margin-left: 0.5rem;
+  }
+}
+
+/* On paper: the plan and the bookings, nothing else. */
+@media print {
+  body:has(gta-portal) gta-header,
+  body:has(gta-portal) gta-footer,
+  .portal-actions,
+  .portal-messages,
+  .portal-cta {
+    display: none;
+  }
+
+  .portal-body {
+    display: block;
+    padding: 1rem 0;
+  }
+
+  .portal-side {
+    margin-top: 1.5rem;
+  }
+
+  .portal-head {
+    padding: 1rem 0;
+    background: none;
+    color: var(--ink);
+  }
+
+  .portal-head::before,
+  .portal-head .backdrop {
+    display: none;
+  }
+
+  .portal-day,
+  .booking {
+    break-inside: avoid;
+  }
+}
+
+/* ==========================================================
+   v2.7 - about Gredin, and what you pay.
+   ========================================================== */
+gta-about {
+  display: block;
+}
+
+.about {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(2rem, 1rem + 4vw, 5rem);
+  align-items: center;
+}
+
+.about-copy p {
+  margin: 1rem 0;
+  max-width: 48ch;
+  color: var(--ink-soft);
+}
+
+.about-photos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.about-photos a:first-child {
+  grid-column: span 2;
+}
+
+.about-photos figure {
+  margin: 0;
+}
+
+.about-photo {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+.about-photos a:first-child .about-photo {
+  aspect-ratio: 16 / 7;
+}
+
+.about-photos figcaption {
+  margin-top: 0.35rem;
+  font-size: var(--t-sm);
+  font-style: italic;
+}
+
+main > .fees {
+  border-top: 0;
+  padding-top: 0;
+}
+
+@media (max-width: 860px) {
+  .about {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.fees-note {
+  display: inline-block;
+  margin-top: 0.9rem;
+  padding: 0.35rem 0.9rem;
+  border-radius: 8px;
+  background: #f8e8c3;
+  color: #5c4205;
+  font-size: var(--t-sm);
 }

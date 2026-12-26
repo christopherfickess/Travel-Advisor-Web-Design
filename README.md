@@ -97,13 +97,16 @@ public/                       everything that is published
   index.html                  home: hero, how it works, destinations, contact form
   destinations/               all destinations, and one guide each (generated)
   field-notes/, packing/      notes and travel essentials         (generated)
+  sample-trip/                demo of a client's private trip page (generated)
+  privacy/                    what the contact form collects      (generated)
   sitemap.xml, robots.txt     for search engines                  (generated)
   _headers                    security headers
   css/style.css               tokens, layout, components, responsive rules
-  js/backdrops.js             the scenic photos behind headers and bands
+  js/backdrops.js             the photos behind headers and bands
   js/data.js                  site settings and home page content
   js/destinations.js          destination content (one entry per city)
   js/travel-info.js           advisories, hurricane season, airlines, shopping, packing
+  js/sample-trip.js           the made-up trip on the demo page
   js/notes.js                 field notes
   js/testimonials.js          empty until there are real quotes; never invent them
   js/core.js                  Component base class, html`` escaping, link()
@@ -158,11 +161,8 @@ and `height`. `js/lib/photo.js` builds the responsive `srcset`; an
 optional `position` ("50% 30%") sets how it crops.
 
 The backgrounds on the home page, Destinations, Field notes and Travel
-essentials are listed in `js/backdrops.js`. They are scenic photos from
-Unsplash, free to use under the [Unsplash License](https://unsplash.com/license),
-with each photographer and source page recorded there. They are stored in
-`img/scenic/`, are not from our own trips, and are not counted as such. The
-backgrounds on the guides and on each field note are the city's own photos.
+essentials are listed in `js/backdrops.js`. Like the backgrounds on the guides
+and field notes, they are our own photos of places the site has guides for.
 Only add photos that are ours or whose licence allows reuse.
 
 The travel photos in the city folders are our own, refined with
@@ -197,9 +197,14 @@ as a custom tag that reads its content by path via `data-from`:
 | `<gta-places>` | `PlaceList` | neighbourhoods (extends `DefinitionList`) |
 | `<gta-facts>` | `FactList` | "Before you go" (extends `DefinitionList`) |
 | `<gta-included>` | `IncludedList` | what every booking covers (extends `DefinitionList`) |
+| `<gta-about>` | `About` | about the business, beside our own photos. Has no advisor's name, portrait or story until there is a real one to add (`about` in `js/data.js`) |
+| `<gta-fees-note>` | `FeesNote` | says the prices under "What you pay" are examples (`feesNote` in `js/data.js`). Set real fees and clear the note together |
+| `<gta-portal>` | `ClientPortal` | the sample client page: days, bookings, checklist, messages. A demo, so nothing is saved or sent |
+| `<gta-portal-preview>` | `PortalPreview` | a few of its bookings, on the home page |
 
 `ContactForm` is a plain class (not a custom element) that wraps the
-static form; it sends it without leaving the page, and fills "Where to" from a guide's "Plan a trip to …" link
+static form; it sends it without leaving the page, offers call days from
+tomorrow on, adds the visitor's time zone, and fills "Where to" from a guide's "Plan a trip to …" link
 (`?to=Paris#contact`).
 
 To add a component: create a class with a `static tag`, a `render(data)`

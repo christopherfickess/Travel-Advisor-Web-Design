@@ -16,6 +16,22 @@ export class ContactForm {
     return form ? new ContactForm(form) : null;
   }
 
+  // Calls can be asked for from tomorrow on. The time zone goes with the
+  // request, so "morning" means the visitor's morning.
+  prepareCallTime() {
+    const callDay = this.form.elements["call-day"];
+    const timeZone = this.form.elements["time-zone"];
+    if (callDay) {
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      const twoDigits = (number) => String(number).padStart(2, "0");
+      callDay.min = `${tomorrow.getFullYear()}-${twoDigits(tomorrow.getMonth() + 1)}-${twoDigits(tomorrow.getDate())}`;
+    }
+    // defaultValue, so that form.reset() keeps it.
+    if (timeZone) timeZone.defaultValue = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    return this;
+  }
+
   // Guide pages link to "?to=Paris#contact"; fill "Where to" with it.
   prefillFromQuery(param = "to", field = "destination") {
     const value = new URLSearchParams(window.location.search).get(param);

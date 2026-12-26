@@ -14,8 +14,9 @@ import { GuidePage } from "./components/guide-page.js";
 import { PhotoHero } from "./components/photo-hero.js";
 import { DayTrips } from "./components/day-trips.js";
 import { PhotoGallery } from "./components/photo-gallery.js";
-import { ProofStrip, DestinationPills, Faq, FeaturedTrips, QuoteBlock } from "./components/home-extras.js";
+import { ProofStrip, DestinationPills, Faq, FeaturedTrips, About, FeesNote, QuoteBlock } from "./components/home-extras.js";
 import { MonthPicker, Testimonials, NoteList, NotePage, Essentials } from "./components/explore.js";
+import { ClientPortal, PortalPreview } from "./components/client-portal.js";
 import { ContactForm } from "./components/contact-form.js";
 import { Lightbox } from "./lib/lightbox.js";
 
@@ -41,13 +42,17 @@ setStore(content);
   DestinationPills,
   Faq,
   FeaturedTrips,
+  About,
+  FeesNote,
   QuoteBlock,
   MonthPicker,
   Testimonials,
   NoteList,
   NotePage,
   Essentials,
+  ClientPortal,
+  PortalPreview,
 ].forEach((C) => C.define());
 
-ContactForm.attach()?.prefillFromQuery();
+ContactForm.attach()?.prefillFromQuery().prepareCallTime();
 Lightbox.attach();

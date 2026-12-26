@@ -4,8 +4,8 @@ import { join } from "node:path";
 
 export const SITE = {
   name: "Gredin Travel Advisor",
-  // One page per kind of page: front, listing, guide, notes, note, essentials.
-  lighthouse: ["/", "/destinations/", "/destinations/paris/", "/field-notes/", "/field-notes/nassau-without-a-car/", "/packing/"],
+  // One page per kind of page: front, listing, guide, notes, note, essentials, sample portal.
+  lighthouse: ["/", "/destinations/", "/destinations/paris/", "/field-notes/", "/field-notes/nassau-without-a-car/", "/packing/", "/sample-trip/"],
   // Guide pages build their hero photo with a script: about 5 s largest paint on a throttled phone (scores 79 to 84). Prerendering the hero would fix it.
   minimum: { performance: 0.75 },
   // The most a page may download at 1440 px, with every image loaded.

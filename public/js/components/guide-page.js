@@ -47,7 +47,7 @@ export class GuidePage extends Component {
           ? html`<section class="guide-section" aria-labelledby="cost-title">
               <h2 id="cost-title">What it costs</h2>
               <p class="cost-line"><strong>${place.budget.amount}</strong> a day per person</p>
-              <p class="guide-checked">The average past travellers report spending in ${place.name}, covering a hotel, food, local transport, and activities. It leaves out flights. The figure comes from Budget Your Trip, which does not date it, so use it as a starting point.</p>
+              <p class="guide-checked">The average past travellers report spending in ${place.name}, covering a hotel, food, local transport, and activities. It leaves out flights. The figure comes from Budget Your Trip, which does not date it, so use it as a starting point.${place.budget.convertedFrom ? ` Converted from ${place.budget.convertedFrom} at the December 23, 2026 exchange rate.` : ""}</p>
             </section>`
           : ""}
 
@@ -117,7 +117,7 @@ export class GuidePage extends Component {
         <section class="guide-cta${ctaPhoto ? " has-backdrop" : ""}" aria-labelledby="cta-title">
           ${ctaPhoto ? new Photo(ctaPhoto).backdrop() : ""}
           <h2 id="cta-title">Want this trip planned for you?</h2>
-          <p>Gredin builds the day-by-day plan, books it, and stays on call while you're in ${place.name}.</p>
+          <p>We build the day-by-day plan, book it, and stay on call while you're in ${place.name}.</p>
           <a class="btn" href="${plan}">Plan a trip to ${place.name}</a>
         </section>
 

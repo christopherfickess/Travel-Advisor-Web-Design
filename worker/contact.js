@@ -2,7 +2,11 @@
 // through Cloudflare Email Service. Nothing is stored.
 
 const MAX_BODY_BYTES = 30000;
-const MAX_LENGTH = { name: 200, email: 254, destination: 200, dates: 200, message: 5000 };
+const MAX_LENGTH = {
+  name: 200, email: 254, destination: 200, dates: 200, message: 5000,
+  travellers: 60, budget: 60, pace: 60, interests: 300, "call-day": 10, "call-time": 60, "time-zone": 60,
+};
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const EMAIL_PATTERN = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 const THANKS = "Thanks, your request is on its way.";
 
@@ -11,6 +15,14 @@ function reply(status, text) {
     status,
     headers: { "content-type": "text/plain; charset=utf-8", "x-content-type-options": "nosniff", "cache-control": "no-store" },
   });
+}
+
+// "2027-06-14" as "Monday, June 14, 2027", or "" if it isn't a real date.
+function readableDay(day) {
+  if (!DAY_PATTERN.test(day)) return "";
+  const date = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(date.getTime()) || !date.toISOString().startsWith(day)) return "";
+  return date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
 export async function handleContact(request, env) {
@@ -24,7 +36,8 @@ export async function handleContact(request, env) {
 
   if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) return reply(413, "That message is too long.");
   const form = new URLSearchParams(await request.text());
-  const field = (name) => (form.get(name) || "").trim();
+  // Checkboxes with the same name (interests) arrive as several values.
+  const field = (name) => form.getAll(name).join(", ").trim();
   // Line breaks are removed, because these go in the email's subject or on a line of their own.
   const line = (name) => field(name).replace(/\s+/g, " ");
 
@@ -42,6 +55,10 @@ export async function handleContact(request, env) {
   const name = line("name");
   const email = field("email");
   if (!name || !EMAIL_PATTERN.test(email)) return reply(400, "Enter your name and a valid email address.");
+
+  const callDay = readableDay(field("call-day"));
+  if (field("call-day") && !callDay) return reply(400, "Pick a valid day for the call.");
+  const callTime = [callDay || "Any day", line("call-time") || "any time"].join(", ");
 
   if (!env.CONTACT_TO) {
     console.error("Contact email not sent: the CONTACT_TO secret is not set.");
@@ -63,6 +80,13 @@ export async function handleContact(request, env) {
         `Email: ${email}`,
         `Where to: ${line("destination") || "(not given)"}`,
         `Roughly when: ${line("dates") || "(not given)"}`,
+        `Who's going: ${line("travellers") || "(not given)"}`,
+        `Budget per person: ${line("budget") || "(not given)"}`,
+        `Pace: ${line("pace") || "(not given)"}`,
+        `Would like more of: ${line("interests") || "(not given)"}`,
+        "",
+        `Call: ${callTime}`,
+        `Their time zone: ${line("time-zone") || "(not known)"}`,
         "",
         "Message:",
         field("message") || "(no message)",

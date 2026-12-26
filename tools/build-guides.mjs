@@ -2,7 +2,7 @@
 // Writes the pages that are generated from the data in public/js:
 //   public/destinations/index.html        (all destinations)
 //   public/destinations/<slug>/index.html (one guide each)
-//   public/field-notes/ and public/packing/
+//   public/field-notes/, public/packing/, public/sample-trip/ and public/privacy/
 // Each page is a thin shell: <title>, description, and the component tags.
 // The guide content itself renders from js/destinations.js in the browser.
 // Runs in every `npm run build`.
@@ -37,7 +37,7 @@ function ogTags({ title, description, path, image }) {
   ].join("\n  ");
 }
 
-// A scenic photo behind a header or band. It is written into the HTML, so it
+// A photo behind a header or band. It is written into the HTML, so it
 // shows without waiting for a script. eager is for the one at the top of a page.
 function backdrop(name, { eager = false } = {}) {
   const { file, width, height, tall } = backdrops[name];
@@ -107,7 +107,7 @@ await writeFile(
     main: `    <section class="page-head has-backdrop">
       ${backdrop("destinations", { eager: true })}
       <h1>Destinations</h1>
-      <p>Guides to the places Gredin plans trips to most: when to go, where to stay, how to get around, and a sample plan for each.</p>
+      <p>Guides to the places we plan trips to most: when to go, where to stay, how to get around, and a sample plan for each.</p>
     </section>
     <section class="pills-row">
       <gta-pills data-from="destinationOrder"></gta-pills>
@@ -205,6 +205,42 @@ await writeFile(
     </section>
     <section class="essentials">
       <gta-essentials data-from="essentials"></gta-essentials>
+    </section>`,
+  })
+);
+
+// The sample client portal.
+await mkdir(join(root, "sample-trip"), { recursive: true });
+await writeFile(
+  join(root, "sample-trip", "index.html"),
+  page({
+    depth: 1,
+    title: `Sample trip page | ${site.name}`,
+    description: "A demo of the private page each client gets: the plan by day, bookings, a checklist and messages.",
+    themeColor: "#14262E",
+    path: "sample-trip/",
+    image: "img/og/london.jpg",
+    main: `    <gta-portal data-from="sampleTrip"></gta-portal>
+    <noscript><h1>Sample trip page</h1><p>This demo needs JavaScript.</p></noscript>`,
+  })
+);
+
+// Privacy.
+await mkdir(join(root, "privacy"), { recursive: true });
+await writeFile(
+  join(root, "privacy", "index.html"),
+  page({
+    depth: 1,
+    title: `Privacy | ${site.name}`,
+    description: "What the contact form collects, where it goes, and how to have it deleted.",
+    themeColor: "#14262E",
+    path: "privacy/",
+    main: `    <section class="page-head is-plain">
+      <h1>Privacy</h1>
+      <p>Gredin Travel Advisor is a sample business, but its contact form is real. This is what happens to what you send.</p>
+    </section>
+    <section class="privacy">
+      <gta-definitions data-from="privacy"></gta-definitions>
     </section>`,
   })
 );

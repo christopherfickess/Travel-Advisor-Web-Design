@@ -12,6 +12,11 @@
 //   dayTrips:  places outside the city, each with a pair of photos
 //   gallery:   captioned photos for a "From our trip" mosaic (Valencia)
 //
+// budget: average spend per person per day, in US dollars like every other
+//   figure for US readers. convertedFrom is the source's own figure when it was
+//   in another currency (Banque de France rates, 23 December 2026:
+//   1 euro = 1.0678 dollars = 0.8367 pounds).
+//
 // "Before you go" facts are for US passport holders and were checked in
 // November 2026. Entry rules change: re-check them before publishing.
 
@@ -30,7 +35,7 @@ export const destinations = {
     accentInk: "#ffffff",
     coords: "51.51° N, 0.13° W",
     currency: "Pound sterling",
-    budget: { amount: "£189" },
+    budget: { amount: "$241", convertedFrom: "£189" },
     summary: "A city you can plan around a single neighbourhood a day, with world-class museums that cost nothing to enter.",
     intro:
       "London rewards picking a base and walking. Most of the big museums are free, the parks run into each other, and a day can go from a market breakfast to a West End show without a taxi.",
@@ -130,7 +135,7 @@ export const destinations = {
     accentInk: "#ffffff",
     coords: "48.86° N, 2.35° E",
     currency: "Euro",
-    budget: { amount: "£196" },
+    budget: { amount: "$250", convertedFrom: "£196" },
     summary: "Best taken slowly: one museum a day, long lunches, and evenings along the Seine.",
     intro:
       "Paris is compact enough to cross on foot in an afternoon, and most of what makes it good happens between the landmarks. Plan one big sight a day and leave the rest to wandering and long lunches.",
@@ -271,7 +276,7 @@ export const destinations = {
     accentInk: "#ffffff",
     coords: "39.47° N, 0.38° W",
     currency: "Euro",
-    budget: { amount: "€153" },
+    budget: { amount: "$163", convertedFrom: "€153" },
     summary: "Spain's third city, home of paella, with a 9 km park where a river used to run.",
     intro:
       "Valencia is easier-going than Barcelona and just as good on food. The old riverbed is now a long park that links the old town to the futuristic City of Arts and Sciences, and the beach is a tram ride away.",

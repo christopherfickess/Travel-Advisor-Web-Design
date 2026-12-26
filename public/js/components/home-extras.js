@@ -38,7 +38,7 @@ export class Faq extends Component {
   render(items) {
     return html`
       <div class="faq">
-        ${items.map((item) => html`<details><summary>${item.q}</summary><p>${item.a}</p></details>`)}
+        ${items.map((item) => html`<details><summary>${item.q}</summary><p>${item.a}${item.link ? html` <a href="${link(item.link.href)}">${item.link.label}</a>.` : ""}</p></details>`)}
       </div>
     `;
   }
@@ -71,6 +71,43 @@ export class FeaturedTrips extends Component {
         })}
       </div>
     `;
+  }
+}
+
+// <gta-about data-from="about">
+// About the business, beside photos from our own visits.
+export class About extends Component {
+  static tag = "gta-about";
+
+  render(about) {
+    return html`
+      <div class="about">
+        <div class="about-copy">
+          <h2>${about.title}</h2>
+          ${about.text.map((paragraph) => html`<p>${paragraph}</p>`)}
+          <a class="link" href="${link(about.link.href)}">${about.link.label}</a>
+        </div>
+        <div class="about-photos">
+          ${about.photos.map(
+            (photo) => html`<a href="${link(`destinations/${photo.slug}/`)}"><figure>${new Photo(photo).tag({ className: "about-photo", sizes: "(max-width: 860px) 100vw, 560px" })}<figcaption>${photo.caption}</figcaption></figure></a>`
+          )}
+        </div>
+      </div>
+    `;
+  }
+
+  afterRender() {
+    Photo.applyPositions(this);
+  }
+}
+
+// <gta-fees-note data-from="feesNote">
+// Says that the prices are examples. An empty note renders nothing.
+export class FeesNote extends Component {
+  static tag = "gta-fees-note";
+
+  render(note) {
+    return note ? html`<p class="fees-note">${note}</p>` : "";
   }
 }
 
