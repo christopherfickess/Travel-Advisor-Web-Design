@@ -60,9 +60,12 @@ certificate. Setup only adds what is missing, so it is safe to run again.
    [API Tokens](https://dash.cloudflare.com/profile/api-tokens), choose **...** >
    **Edit** beside it, and save. The token itself stays the same.
 
-2. **Add two secrets** in [this repository's Actions secrets](https://github.com/christopherfickess/Travel-Advisor-Web-Design/settings/secrets/actions):
+2. **Add the secrets** in [this repository's Actions secrets](https://github.com/christopherfickess/Travel-Advisor-Web-Design/settings/secrets/actions):
    - `CLOUDFLARE_API_TOKEN`: the token from step 1
    - `CONTACT_TO`: the inbox for contact form messages
+   - `RESEND_API_KEY`: optional, for account emails. Add `travel.starlight-dogfood.me`
+     under [Domains](https://resend.com/domains) in Resend, then make a key with
+     sending access to that domain only.
 3. **Run it.** Merging to `main` starts it, or use **Run workflow** on the
    [Deploy page](https://github.com/christopherfickess/Travel-Advisor-Web-Design/actions/workflows/deploy.yml). If the inbox is new to
    Cloudflare, it gets an email with a link to click once. The portfolio's
@@ -92,7 +95,7 @@ minutes. Do one or the other, so the site isn't deployed twice.
    - Build command: `npm run build && npm run check:fast`
    - Deploy command: `npm run deploy`
    - Builds for other branches: off
-   - Build variable, type Secret: `CONTACT_TO`, your inbox
+   - Build variable, type Secret: `CONTACT_TO`, your inbox, and `RESEND_API_KEY`
 
 ### Change the web address
 
@@ -213,9 +216,9 @@ as a custom tag that reads its content by path via `data-from`:
 | `<gta-fees-note>` | `FeesNote` | says the prices under "What you pay" are examples (`feesNote` in `js/data.js`). Set real fees and clear the note together |
 | `<gta-portal>` | `ClientPortal` | the sample client page: days, bookings, checklist, messages. A demo, so nothing is saved or sent |
 | `<gta-portal-preview>` | `PortalPreview` | a few of its bookings, on the home page |
-| `<gta-account>` | `AccountPage` | sign up, sign in, recovery codes, profile photo, saved trips and past requests |
+| `<gta-account>` | `AccountPage` | sign up, sign in, backup codes, profile photo, saved trips and past requests |
 | `<gta-save-trip>` | `SaveTrip` | the "Save this trip" button on a guide |
-| `<gta-security>` | `SecuritySettings` | password, passkeys, signed-in devices, authenticator app, recovery codes, data. Shares `AccountView` with `AccountPage` |
+| `<gta-security>` | `SecuritySettings` | password, passkeys, signed-in devices, authenticator app, backup codes, data. Shares `AccountView` with `AccountPage` |
 
 `ContactForm` is a plain class (not a custom element) that wraps the
 static form; it sends it without leaving the page, offers call days from
@@ -243,26 +246,30 @@ shows a person icon, or a profile photo once somebody adds one.
   (32 MB, about a quarter of a second each). The free plan gives a request 10 ms,
   so a Durable Object does the hashing (`worker/account/hasher.js`): those get 30
   seconds and are on the free plan too. After ten wrong passwords in 15 minutes a
-  username has to wait, while passkeys and recovery codes still work.
+  username has to wait, while passkeys and backup codes still work.
 - **Passkeys.** The device checks the fingerprint, face or PIN and
   sends back a signature. The database holds only the public half of the key.
   A passkey only works on the web address it was made on, so changing the
   address means everyone needs a new one.
-- **Email addresses are not checked,** because the free plan can't email customers.
-  So an address can't sign in or reset a password, and two accounts can have the
-  same one. Accounts from before sign-up asked for it can add one.
+- **Emails** go through [Resend](https://resend.com) (`worker/account/emails.js`), because
+  Cloudflare's free plan can't email customers. They confirm an address with a PIN, reset a
+  forgotten password, and warn about new devices and changes to how an account is
+  signed in to. Only a confirmed address can sign in or reset a password, and only
+  one account can confirm it. PINs and links are stored as hashes. A PIN allows five tries in 30 minutes. Resend's free plan sends
+  100 emails a day, so resets and alerts have a share that sign-ups can't use up.
+  Without the `RESEND_API_KEY` secret no emails are sent and the rest keeps working.
 - **Mistakes** are shown under their own field (`public/js/lib/field-errors.js`). The
   server checks everything again, and names the field in its answer. A refused
   sign-in doesn't say whether the username or the password was wrong.
 - **Profile photos** are optional. The page shrinks them to 256 pixels, which
   drops location details, and only their owner can load them.
-- **Recovery codes.** Ten at sign-up, each works once, stored as hashes. They also
-  replace "forgot password" emails, which the free plan can't send to customers.
+- **Backup codes.** Ten at sign-up, each works once, stored as hashes. They also
+  work when the email address is lost or was never confirmed.
 - **Sessions.** A random token in an `HttpOnly` cookie, stored as a hash, for 30
   days. Changing how an account is signed in to needs a sign-in from the last
   ten minutes, or the page asks for the password or passkey again.
 - **Authenticator app, optional.** When it is on, signing in asks for a six-digit
-  code after the password or passkey: five tries, and no code works twice. A recovery code
+  code after the password or passkey: five tries, and no code works twice. A backup code
   skips it, because a lost phone usually takes the app with it. The app's secret
   is stored readable, which checking a code needs.
 - **Your data.** The security settings can download it, and can delete the

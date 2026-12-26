@@ -7,6 +7,7 @@ name: Deploy
 # Repository secrets (README.md explains how to get each one):
 #   CLOUDFLARE_API_TOKEN  lets this pipeline work in your Cloudflare account
 #   CONTACT_TO            the inbox that receives contact form messages
+#   RESEND_API_KEY        sends the account emails (optional)
 on:
   push:
     branches: [main]
@@ -42,11 +43,12 @@ jobs:
         run: node tools/setup-cloudflare.mjs
 
       # Also creates the site's DNS record and HTTPS certificate, and copies
-      # the inbox address from GitHub to Cloudflare as a secret.
+      # the inbox address and the Resend key from GitHub to Cloudflare as secrets.
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CONTACT_TO: ${{ secrets.CONTACT_TO }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
         run: npm run deploy
 
       # A 403 counts as an answer: the site is up, but Cloudflare can refuse

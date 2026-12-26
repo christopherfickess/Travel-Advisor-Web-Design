@@ -1,4 +1,4 @@
-// One-time recovery codes: the spare key for when every passkey is lost.
+// One-time backup codes: the spare key for when every passkey is lost.
 // Each code has 80 random bits, so it can't be guessed and needs no username.
 import { ApiError, now, sha256 } from "./http.js";
 

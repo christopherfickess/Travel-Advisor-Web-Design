@@ -1,8 +1,9 @@
 // The security settings: what can get into the account, and the visitor's own data.
 import { authenticatorIsOn, confirmAuthenticator, removeAuthenticator, startAuthenticator } from "./authenticator.js";
+import { later, sendAlert } from "./emails.js";
 import { ApiError, clearCookie, json, tidyText } from "./http.js";
 import { acceptPasskey, askForPasskey, clearChallenge } from "./passkeys.js";
-import { acceptPassword, hasPassword, newPassword } from "./passwords.js";
+import { acceptPassword, hasPassword, newPassword, replacePassword } from "./passwords.js";
 import { readPhoto } from "./photo.js";
 import { readProfile } from "./profile.js";
 import { newRecoveryCodes } from "./recovery.js";
@@ -52,21 +53,19 @@ export async function verifyPassword(request, env, body) {
 }
 
 // Adds a password or changes it. Every other device is signed out, in case one of them is why it changed.
-export async function setPassword(request, env, body) {
+export async function setPassword(request, env, body, ctx) {
   const session = await requireFreshSession(request, env);
-  const save = await newPassword(env, { id: session.user_id, name: session.user_name }, body.password);
-  await env.DB.batch([
-    save,
-    env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?").bind(session.user_id, session.token_hash),
-    env.DB.prepare("DELETE FROM challenges WHERE user_id = ?").bind(session.user_id),
-  ]);
+  const user = { id: session.user_id, name: session.user_name };
+  await replacePassword(env, user, await newPassword(env, user, body.password), session.token_hash);
+  later(ctx, sendAlert(request, env, user.id, "Your password was changed."));
   return json({ ok: true });
 }
 
-export async function removePassword(request, env) {
+export async function removePassword(request, env, body, ctx) {
   const session = await requireFreshSession(request, env);
   const { meta } = await env.DB.prepare("DELETE FROM passwords WHERE user_id = ?1 AND EXISTS (SELECT 1 FROM passkeys WHERE user_id = ?1)").bind(session.user_id).run();
   if (!meta.changes) throw new ApiError(400, "Add a passkey before you remove the password.");
+  later(ctx, sendAlert(request, env, session.user_id, "Your password was removed."));
   return json({ ok: true });
 }
 
@@ -86,7 +85,7 @@ export async function renamePasskey(request, env, body) {
   return json({ ok: true });
 }
 
-// Without a password the last passkey stays, or recovery codes would be the only way in.
+// Without a password the last passkey stays, or backup codes would be the only way in.
 export async function removePasskey(request, env, body) {
   const session = await requireFreshSession(request, env);
   const { meta } = await env.DB.prepare("DELETE FROM passkeys WHERE id = ?1 AND user_id = ?2 AND ((SELECT COUNT(*) FROM passkeys WHERE user_id = ?2) > 1 OR EXISTS (SELECT 1 FROM passwords WHERE user_id = ?2))").bind(String(body.id), session.user_id).run();
@@ -128,9 +127,10 @@ export async function turnOnAuthenticator(request, env, body) {
   return json({ ok: true });
 }
 
-export async function turnOffAuthenticator(request, env) {
+export async function turnOffAuthenticator(request, env, body, ctx) {
   const session = await requireFreshSession(request, env);
   await removeAuthenticator(env, session.user_id);
+  later(ctx, sendAlert(request, env, session.user_id, "Your authenticator app was turned off."));
   return json({ ok: true });
 }
 

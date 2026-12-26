@@ -3,6 +3,8 @@
 import { ApiError, clearCookie, makeCookie, now, randomToken, readCookie, sha256 } from "./http.js";
 
 export const SESSION_COOKIE = "__Host-session";
+const DEVICE_COOKIE = "__Host-device";
+const DEVICE_LIFETIME = 365 * 24 * 3600;
 const LIFETIME = 30 * 24 * 3600;
 // How often "last seen" is written. Every write counts towards the free plan's daily limit.
 const SEEN_EVERY = 3600;
@@ -28,6 +30,19 @@ export async function startSession(request, env, userId) {
       .bind(await sha256(token), userId, deviceName(request), time, time, time, time + LIFETIME),
   ]);
   return makeCookie(SESSION_COOKIE, token, LIFETIME);
+}
+
+// Remembers this browser for the account. Returns its cookie, and whether it signed in to this account before.
+export async function recogniseDevice(request, env, userId) {
+  const token = readCookie(request, DEVICE_COOKIE) || randomToken();
+  const hash = await sha256(token);
+  const time = now();
+  const [known] = await env.DB.batch([
+    env.DB.prepare("SELECT 1 FROM known_devices WHERE user_id = ? AND device_hash = ?").bind(userId, hash),
+    env.DB.prepare("DELETE FROM known_devices WHERE seen_at <= ?").bind(time - DEVICE_LIFETIME),
+    env.DB.prepare("INSERT INTO known_devices (user_id, device_hash, seen_at) VALUES (?1, ?2, ?3) ON CONFLICT DO UPDATE SET seen_at = ?3").bind(userId, hash, time),
+  ]);
+  return { cookie: makeCookie(DEVICE_COOKIE, token, DEVICE_LIFETIME), known: known.results.length > 0 };
 }
 
 // The signed-in session with its user's name, or null.

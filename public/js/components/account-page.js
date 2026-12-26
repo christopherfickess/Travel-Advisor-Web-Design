@@ -1,6 +1,7 @@
 import { html, link, resolve } from "../core.js";
 import { callAccount } from "../lib/account-api.js";
 import { setAccountHint } from "../lib/account-hint.js";
+import { callAccountVerified } from "../lib/confirm-identity.js";
 import { checkFields } from "../lib/field-errors.js";
 import { createPasskey, passkeysWork, usePasskey } from "../lib/passkeys.js";
 import { passwordBox } from "../lib/password-box.js";
@@ -14,14 +15,17 @@ const day = (seconds) => new Date(seconds * 1000).toLocaleDateString("en-US", { 
 // <gta-account>
 // Signing up, signing in, and the account itself. Which of those shows depends
 // on what the server says, so nothing here is private until it answers. The
-// menu links straight to a form with #sign-up or #sign-in.
+// menu links straight to a form with #sign-up or #sign-in, and reset emails
+// link here with #reset= and a one-time token.
 export class AccountPage extends AccountView {
   static tag = "gta-account";
 
   afterRender() {
+    this.takeResetLink();
     super.afterRender();
     window.addEventListener("hashchange", () => {
-      if (this.signedOut) this.showSignedOut();
+      if (this.takeResetLink()) this.load().catch((error) => this.say(error.message));
+      else if (this.signedOut) this.showSignedOut();
     });
     // Coming back to this tab picks up what was changed on another device.
     document.addEventListener("visibilitychange", () => {
@@ -29,7 +33,17 @@ export class AccountPage extends AccountView {
     });
   }
 
+  // Moves the token out of the address, where the browser's history would keep it.
+  takeResetLink() {
+    const [, token] = window.location.hash.match(/^#reset=([\w-]+)$/) || [];
+    if (!token) return false;
+    this.resetToken = token;
+    history.replaceState(null, "", window.location.pathname);
+    return true;
+  }
+
   async load(options) {
+    if (this.resetToken) return this.showReset();
     const account = await callAccount();
     this.signedOut = !account.signedIn;
     setAccountHint(account.signedIn ? { photo: account.photo } : null);
@@ -48,9 +62,9 @@ export class AccountPage extends AccountView {
     if (this.account && !this.isEditing() && JSON.stringify(account) !== JSON.stringify(this.account)) await this.load({ focus: false });
   }
 
-  // An open trip may hold typing that isn't saved yet.
+  // An open trip or half a PIN is typing that isn't saved yet.
   isEditing() {
-    return Boolean(this.view.querySelector("details[open]"));
+    return Boolean(this.view.querySelector("details[open]") || this.view.querySelector("[data-form=email-pin]")?.elements.code.value);
   }
 
   showSignedOut() {
@@ -80,7 +94,7 @@ export class AccountPage extends AccountView {
       <section class="portal-panel account-form" aria-labelledby="sign-in-title">
         <h2 id="sign-in-title" tabindex="-1">Sign in</h2>
         <form data-form="sign-in">
-          <label class="field"><span>Username</span><input name="username" required maxlength="60" autocomplete="username" autocapitalize="none" spellcheck="false" /></label>
+          <label class="field"><span>Username or email</span><input name="username" required maxlength="254" autocomplete="username" autocapitalize="none" spellcheck="false" /></label>
           <div class="password-field">
             ${passwordBox()}
           </div>
@@ -90,8 +104,13 @@ export class AccountPage extends AccountView {
         <button class="btn btn-ghost" type="button" data-action="passkey">Use a passkey</button>
         <details>
           <summary>Forgot your password, or lost your device?</summary>
+          <form data-form="forgot">
+            <label class="field"><span>Your username or email</span><input name="login" required maxlength="254" autocomplete="username" autocapitalize="none" spellcheck="false" /></label>
+            <button class="btn btn-small" type="submit">Email me a reset link</button>
+          </form>
+          <p class="account-or"><span>or</span></p>
           <form data-form="recover">
-            <label class="field"><span>One of your recovery codes</span><input name="code" required maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" /></label>
+            <label class="field"><span>One of your backup codes</span><input name="code" required maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" /></label>
             <button class="btn btn-small" type="submit">Continue</button>
           </form>
         </details>
@@ -106,6 +125,10 @@ export class AccountPage extends AccountView {
     this.onClick("passkey", async () => {
       this.checkPasskeys();
       await finish(await callAccount("/sign-in", await usePasskey(await callAccount("/sign-in/options", {}))));
+    });
+    this.onSubmit("forgot", async ({ login }) => {
+      await callAccount("/password/forgot", { login: login.value });
+      this.say("If that account has a confirmed email address, a reset link is on its way. It works for one hour. Look in your spam folder too.");
     });
     this.onSubmit("recover", async ({ code }) => {
       await callAccount("/recover", { code: code.value });
@@ -130,12 +153,13 @@ export class AccountPage extends AccountView {
       </section>
       <p class="account-next">Already have an account? <a href="#sign-in">Sign in</a></p>
     `);
-    const finish = ({ recoveryCodes }) => {
+    const finish = ({ recoveryCodes, pinSent }) => {
+      const email = form.elements.email.value;
       this.signedOut = false;
-      this.showRecoveryCodes(recoveryCodes, { done: "Go to my account" });
+      this.showRecoveryCodes(recoveryCodes, pinSent ? { done: "Next: confirm your email", next: () => this.showPinStep(email) } : { done: "Go to my account" });
     };
-    this.onSubmit("sign-up", async (fields) => finish(await callAccount("/sign-up/password", { username: fields.username.value, password: fields.password.value, ...typedProfile(fields) })));
     const form = this.view.querySelector("form");
+    this.onSubmit("sign-up", async (fields) => finish(await callAccount("/sign-up/password", { username: fields.username.value, password: fields.password.value, ...typedProfile(fields) })));
     const passkeySignUp = async () => {
       const fields = form.elements;
       // Everything but the passwords has to be right.
@@ -152,13 +176,13 @@ export class AccountPage extends AccountView {
     if (!passkeysWork()) throw new Error("This browser can't use passkeys. Use a password instead.");
   }
 
-  // After a recovery code. It is used up by now, so this is the moment to set a new way in.
+  // After a backup code. It is used up by now, so this is the moment to set a new way in.
   showNewPassword() {
     this.signedOut = false;
     this.show(html`
       <section class="portal-panel account-form" aria-labelledby="new-password-title">
         <h2 id="new-password-title" tabindex="-1">Choose a new password</h2>
-        <p>You're signed in, and that recovery code is now used up.</p>
+        <p>You're signed in, and that backup code is now used up.</p>
         <form data-form="new-password">
           ${this.newPasswordField("New password")}
           <div class="account-actions">
@@ -176,6 +200,29 @@ export class AccountPage extends AccountView {
     this.onClick("skip", () => this.load());
   }
 
+  // Opened from the link in a reset email.
+  showReset() {
+    const token = this.resetToken;
+    this.resetToken = null;
+    this.show(html`
+      <section class="portal-panel account-form" aria-labelledby="reset-title">
+        <h2 id="reset-title" tabindex="-1">Choose a new password</h2>
+        <form data-form="reset">
+          ${this.newPasswordField("New password")}
+          <button class="btn" type="submit">Save password</button>
+        </form>
+      </section>
+      <p class="account-next">Link expired? <a href="#sign-in">Sign in</a> has a way to get a new one.</p>
+    `);
+    this.signedOut = true;
+    this.onSubmit("reset", async ({ password }) => {
+      const { needsCode } = await callAccount("/password/reset", { token, password: password.value });
+      if (needsCode) return this.showCodeStep();
+      await this.load();
+      this.say("Your new password is saved, and every other device is signed out.");
+    });
+  }
+
   // Only for accounts with an authenticator app turned on.
   showCodeStep() {
     this.show(html`
@@ -190,7 +237,7 @@ export class AccountPage extends AccountView {
           </div>
         </form>
       </section>
-      <p class="account-next">Lost your phone? Start again, choose "Forgot your password", and use a recovery code.</p>
+      <p class="account-next">Lost your phone? Start again, choose "Forgot your password", and use a backup code.</p>
     `);
     this.onSubmit("code", async ({ code }) => {
       try {
@@ -259,8 +306,47 @@ export class AccountPage extends AccountView {
     `;
   }
 
-  details(profile) {
-    const rows = profile ? [["Email", profile.email], ["Full name", profile.fullName], ["Phone", profile.phone], ["Home city", profile.city], ["Preferred airport", profile.airport]] : [];
+  // The PIN form, for the last step of signing up and for the account page.
+  // Phones may drop this page while the email is open, so it has to be in both.
+  pinPanel(email, later) {
+    return html`
+      <section class="portal-panel account-form" aria-labelledby="pin-title">
+        <h2 id="pin-title" tabindex="-1">Confirm your email</h2>
+        <p>Enter the six-digit PIN we send to <strong>${email}</strong>. After that you can sign in with your email and reset a forgotten password.</p>
+        <form data-form="email-pin">
+          <label class="field"><span>PIN</span><input class="pin-input" name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" title="The PIN is six digits." maxlength="7" /></label>
+          <div class="account-actions">
+            <button class="btn btn-small" type="submit">Confirm</button>
+            <button class="btn btn-small btn-ghost" type="button" data-action="send-pin">Send a new PIN</button>
+            ${later ? html`<button class="btn btn-small btn-ghost" type="button" data-action="later">Do this later</button>` : ""}
+          </div>
+        </form>
+      </section>
+    `;
+  }
+
+  watchPinPanel() {
+    this.onSubmit("email-pin", async ({ code }) => {
+      await callAccount("/email/confirm", { code: code.value });
+      await this.load();
+      this.say("Your email address is confirmed. You can sign in with it now.");
+    });
+    this.onClick("send-pin", async () => {
+      await callAccount("/email/send", {});
+      this.say("A new PIN is on its way. Look in your spam folder too.");
+    });
+    this.onClick("later", () => this.load());
+  }
+
+  showPinStep(email) {
+    this.account = null;
+    this.show(this.pinPanel(email, true));
+    this.watchPinPanel();
+  }
+
+  details({ emailOn, profile }) {
+    const confirmed = !profile || !emailOn ? "" : profile.emailConfirmed ? " (confirmed)" : " (not confirmed yet)";
+    const rows = profile ? [["Email", profile.email + confirmed], ["Full name", profile.fullName], ["Phone", profile.phone], ["Home city", profile.city], ["Preferred airport", profile.airport]] : [];
     return html`
       <section class="portal-panel" aria-labelledby="details-title">
         <h2 id="details-title">Your details</h2>
@@ -282,7 +368,9 @@ export class AccountPage extends AccountView {
 
   showAccount(account, options) {
     this.account = account;
+    const needsPin = account.emailOn && account.profile && !account.profile.emailConfirmed;
     this.show(html`
+      ${needsPin ? this.pinPanel(account.profile.email) : ""}
       <section class="portal-panel" aria-labelledby="account-title">
         <div class="account-who">
           <span class="account-picture">${account.photo ? profilePhoto(account.photo) : personIcon}</span>
@@ -303,7 +391,7 @@ export class AccountPage extends AccountView {
       </section>
       ${this.savedTrips(account.trips)}
       ${this.pastRequests(account.requests)}
-      ${this.details(account.profile)}
+      ${this.details(account)}
     `, options);
     account.trips.forEach(({ id, version }, index) => {
       this.onSubmit(`trip-${index}`, async ({ dates, notes }) => {
@@ -331,10 +419,12 @@ export class AccountPage extends AccountView {
       })
     );
     this.onSubmit("profile", async (fields) => {
-      await callAccount("/profile", typedProfile(fields));
+      const { pinSent } = await callAccountVerified("/profile", typedProfile(fields));
+      if (pinSent) return this.showPinStep(fields.email.value);
       await this.load();
       this.say("Your details are saved.");
     });
+    if (needsPin) this.watchPinPanel();
     const picker = this.view.querySelector("[data-photo]");
     picker.addEventListener("change", () =>
       this.run(picker, async () => {

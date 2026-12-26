@@ -112,10 +112,10 @@ export class AccountView extends Component {
   }
 
   // The only time the codes are shown: the server keeps no readable copy.
-  showRecoveryCodes(codes, { done }) {
+  showRecoveryCodes(codes, { done, next = () => this.load() }) {
     this.show(html`
       <section class="portal-panel account-codes" aria-labelledby="codes-title">
-        <h2 id="codes-title" tabindex="-1">Save your recovery codes</h2>
+        <h2 id="codes-title" tabindex="-1">Save your backup codes</h2>
         <p>If you forget your password or lose your device, one of these codes signs you in. Each works once. They won't be shown again, so keep them somewhere safe that isn't only on this device.</p>
         <ol class="code-list">${codes.map((code) => html`<li><code>${code}</code></li>`)}</ol>
         <div class="account-actions">
@@ -128,7 +128,7 @@ export class AccountView extends Component {
         </form>
       </section>
     `);
-    const text = `Recovery codes for ${window.location.host}\nEach code works once.\n\n${codes.join("\n")}\n`;
+    const text = `Backup codes for ${window.location.host}\nEach code works once.\n\n${codes.join("\n")}\n`;
     this.onClick("copy", async () => {
       try {
         await navigator.clipboard.writeText(text);
@@ -137,7 +137,7 @@ export class AccountView extends Component {
       }
       this.say("Copied.");
     });
-    this.onClick("download", async () => this.save("gredin-recovery-codes.txt", "text/plain", text));
-    this.onSubmit("saved", () => this.load());
+    this.onClick("download", async () => this.save("gredin-backup-codes.txt", "text/plain", text));
+    this.onSubmit("saved", next);
   }
 }

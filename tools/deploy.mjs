@@ -1,7 +1,7 @@
 // Deploys the site to Cloudflare. The pipeline runs this on every merge to main (see README.md).
 // First it brings the accounts database up to date with migrations/. If that fails, nothing is deployed.
-// wrangler.jsonc describes everything the deploy sets up. The one thing it can't hold is the
-// contact form's inbox, so that is passed along here from the CONTACT_TO secret.
+// wrangler.jsonc describes everything the deploy sets up. The things it can't hold are
+// secrets: the contact form's inbox and the key for account emails. They are passed along here.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,16 +15,16 @@ if (migrated !== 0) {
   process.exit(migrated);
 }
 
-const inbox = process.env.CONTACT_TO?.trim();
+const secrets = Object.fromEntries(["CONTACT_TO", "RESEND_API_KEY"].map((name) => [name, process.env[name]?.trim()]).filter(([, value]) => value));
+if (!secrets.CONTACT_TO) console.warn("CONTACT_TO is not set. The contact form keeps the inbox from an earlier deploy, or shows an error if there was none.");
+if (!secrets.RESEND_API_KEY) console.log("::warning::RESEND_API_KEY is not set, so the site can't send account emails unless an earlier deploy had it.");
 const wranglerArguments = ["wrangler", "deploy", ...process.argv.slice(2)];
 const folder = mkdtempSync(join(tmpdir(), "deploy-"));
 try {
-  if (inbox) {
+  if (Object.keys(secrets).length) {
     const secretsFile = join(folder, "secrets.json");
-    writeFileSync(secretsFile, JSON.stringify({ CONTACT_TO: inbox }), { mode: 0o600 });
+    writeFileSync(secretsFile, JSON.stringify(secrets), { mode: 0o600 });
     wranglerArguments.push("--secrets-file", secretsFile);
-  } else {
-    console.warn("CONTACT_TO is not set. The contact form keeps the inbox from an earlier deploy, or shows an error if there was none.");
   }
   process.exitCode = run(wranglerArguments);
 } finally {
