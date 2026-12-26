@@ -4,9 +4,11 @@ const MAX_BODY_CHARACTERS = 20000;
 
 // Thrown anywhere in the account code to answer with a message the visitor can read.
 export class ApiError extends Error {
-  constructor(status, message) {
+  // code is for the page's own script, when it can do something about the error.
+  constructor(status, message, code) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -24,6 +26,14 @@ export async function readJson(request) {
     if (body && typeof body === "object" && !Array.isArray(body)) return body;
   } catch {}
   throw new ApiError(400, "The request couldn't be read.");
+}
+
+// One line of text that somebody typed. what names it in the error, like "a name for the account".
+export function tidyText(value, maxLength, what) {
+  const text = String(value ?? "").replace(/[\s\p{C}]+/gu, " ").trim();
+  if (!text) throw new ApiError(400, `Enter ${what}.`);
+  if (text.length > maxLength) throw new ApiError(400, `That is too long. Use up to ${maxLength} characters.`);
+  return text;
 }
 
 export function readCookie(request, name) {

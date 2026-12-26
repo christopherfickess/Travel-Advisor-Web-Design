@@ -1,4 +1,6 @@
 import { Component, html, link } from "../core.js";
+import { accountHint } from "../lib/account-hint.js";
+import { personIcon, profilePhoto } from "./person-icon.js";
 
 // <gta-header data-from="site">
 // Brand, main navigation, and the primary call to action. On narrow
@@ -19,11 +21,37 @@ export class SiteHeader extends Component {
           <ul>
             ${site.nav.map((item) => html`<li><a href="${link(item.href)}"${this.isCurrent(item.href) ? html` aria-current="page"` : ""}>${item.label}</a></li>`)}
           </ul>
-          <a class="nav-account" href="${link(site.account.href)}"${this.isCurrent(site.account.href) ? html` aria-current="page"` : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 20.5c1-4 4-6 8-6s7 2 8 6" /></svg><span>${site.account.label}</span></a>
           <a class="btn btn-small" href="${link(site.cta.href)}">${site.cta.label}</a>
+          <p class="nav-account-links">${this.accountLinks(site.account)}</p>
         </nav>
+        <a class="account-link" href="${link(site.account.href)}" aria-label="${site.account.label}"${this.isCurrent(site.account.href) ? html` aria-current="page"` : ""}>${this.accountPicture()}</a>
       </header>
     `;
+  }
+
+  accountPicture() {
+    const photo = accountHint()?.photo;
+    return photo ? profilePhoto(photo) : personIcon;
+  }
+
+  // Shown in the phone menu. On wider screens the icon is enough.
+  accountLinks({ href, label, signUp, logIn }) {
+    if (accountHint()) return html`<a href="${link(href)}">${label}</a>`;
+    return html`<a href="${link(`${href}#sign-up`)}">${signUp}</a><a href="${link(`${href}#sign-in`)}">${logIn}</a>`;
+  }
+
+  // After signing in or out, or changing the photo.
+  updateAccount() {
+    this.querySelector(".account-link").innerHTML = String(this.accountPicture());
+    this.querySelector(".nav-account-links").innerHTML = String(this.accountLinks(this.data.account));
+    this.watchPhoto();
+  }
+
+  // A photo that is gone (signed out elsewhere) falls back to the outline.
+  watchPhoto() {
+    this.querySelector(".person-photo")?.addEventListener("error", () => {
+      this.querySelector(".account-link").innerHTML = String(personIcon);
+    });
   }
 
   // A nav link is "current" when this page is that section (hash links
@@ -36,6 +64,8 @@ export class SiteHeader extends Component {
   afterRender() {
     this.toggleButton = this.querySelector(".menu-toggle");
     this.toggleButton.addEventListener("click", () => this.toggle());
+    document.addEventListener("account-hint", () => this.updateAccount());
+    this.watchPhoto();
     // Picking a link or pressing Escape closes the menu again.
     this.querySelector(".site-nav").addEventListener("click", (e) => {
       if (e.target.closest("a")) this.close();

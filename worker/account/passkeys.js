@@ -7,6 +7,7 @@ import { deviceName } from "./sessions.js";
 
 const COOKIE = "__Host-challenge";
 const CHALLENGE_LIFETIME = 5 * 60;
+const MAX_CODE_TRIES = 5;
 const MAX_PASSKEYS = 10;
 const SITE_NAME = "Gredin Travel Advisor";
 
@@ -36,6 +37,20 @@ async function takeChallenge(request, env, purpose) {
   if (!saved) throw new ApiError(400, "That took too long. Try again.");
   return saved;
 }
+
+// Between the passkey and the authenticator app's code. The person is not signed in yet.
+export const waitForCode = (env, userId) => saveChallenge(env, "code", "", { id: userId });
+
+// Unlike a passkey answer, a mistyped code can be tried again a few times. Returns the user's id.
+export async function countCodeTry(request, env) {
+  const waiting = await env.DB.prepare("UPDATE challenges SET tries = tries + 1 WHERE token_hash = ? AND purpose = 'code' AND expires_at > ? AND tries < ? RETURNING user_id")
+    .bind(await sha256(readCookie(request, COOKIE)), now(), MAX_CODE_TRIES)
+    .first();
+  if (!waiting) throw new ApiError(400, "That took too long or too many tries. Start again with your passkey.", "restart");
+  return waiting.user_id;
+}
+
+export const finishCode = (request, env) => takeChallenge(request, env, "code");
 
 export const clearChallenge = () => clearCookie(COOKIE);
 
@@ -76,14 +91,15 @@ export async function acceptNewPasskey(request, env, purpose, response) {
   return { user: { id: saved.user_id, name: saved.user_name }, insert };
 }
 
-export async function askForPasskey(request, env) {
+// purpose is "sign-in" or "verify".
+export async function askForPasskey(request, env, purpose) {
   const options = await generateAuthenticationOptions({ rpID: siteOf(request).hostname, userVerification: "required" });
-  return { options, cookie: await saveChallenge(env, "sign-in", options.challenge) };
+  return { options, cookie: await saveChallenge(env, purpose, options.challenge) };
 }
 
 // Checks a sign-in and returns the id of the user it belongs to.
-export async function acceptPasskey(request, env, response) {
-  const saved = await takeChallenge(request, env, "sign-in");
+export async function acceptPasskey(request, env, response, purpose) {
+  const saved = await takeChallenge(request, env, purpose);
   const passkey = await env.DB.prepare("SELECT * FROM passkeys WHERE id = ?").bind(String(response?.id)).first();
   if (!passkey) throw new ApiError(400, "This site doesn't know that passkey. It may have been removed from the account.");
   const { origin, hostname } = siteOf(request);

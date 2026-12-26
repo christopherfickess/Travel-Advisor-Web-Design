@@ -7,8 +7,8 @@ a packing page. It is a design template, so the business is a placeholder.
 
 It is plain HTML, CSS and JavaScript component classes, plus a small
 Cloudflare Worker that emails the contact form and runs the demo customer
-accounts. One package, `@simplewebauthn/server`, runs in the Worker. The others
-in `package.json` are only for building, checking and deploying.
+accounts. Two packages run in the Worker: `@simplewebauthn/server` checks
+passkeys and `uqr` draws a QR code. The others in `package.json` are only for building, checking and deploying.
 
 ## Run it on your computer
 
@@ -213,7 +213,8 @@ as a custom tag that reads its content by path via `data-from`:
 | `<gta-fees-note>` | `FeesNote` | says the prices under "What you pay" are examples (`feesNote` in `js/data.js`). Set real fees and clear the note together |
 | `<gta-portal>` | `ClientPortal` | the sample client page: days, bookings, checklist, messages. A demo, so nothing is saved or sent |
 | `<gta-portal-preview>` | `PortalPreview` | a few of its bookings, on the home page |
-| `<gta-account>` | `AccountPage` | sign up, sign in, recovery codes, and the signed-in account |
+| `<gta-account>` | `AccountPage` | sign up, sign in, recovery codes, profile photo, and the signed-in account |
+| `<gta-security>` | `SecuritySettings` | password, passkeys, signed-in devices, authenticator app, recovery codes, data. Shares `AccountView` with `AccountPage` |
 
 `ContactForm` is a plain class (not a custom element) that wraps the
 static form; it sends it without leaving the page, offers call days from
@@ -231,16 +232,33 @@ changing `site.base` in `data.js`.
 
 ## Customer accounts
 
-Demo accounts only: people pick a name, and nothing else is asked for.
+Demo accounts only: people pick a username, and no email is asked for. The
+header shows a person icon, or a profile photo once somebody adds one.
 
-- **Passkeys, no passwords.** The device checks the fingerprint, face or PIN and
+- **Password or passkey.** Either one signs in, and the security settings can add
+  the other. One of them always stays.
+- **Passwords** are 12 characters or more, and are stored as salted scrypt hashes
+  (32 MB, about a quarter of a second each). The free plan gives a request 10 ms,
+  so a Durable Object does the hashing (`worker/account/hasher.js`): those get 30
+  seconds and are on the free plan too. After ten wrong passwords in 15 minutes a
+  username has to wait, while passkeys and recovery codes still work.
+- **Passkeys.** The device checks the fingerprint, face or PIN and
   sends back a signature. The database holds only the public half of the key.
   A passkey only works on the web address it was made on, so changing the
-  address means everyone needs a new one (a recovery code gets them in).
-- **Recovery codes.** Ten at sign-up, each works once, stored as hashes.
+  address means everyone needs a new one.
+- **Profile photos** are optional. The page shrinks them to 256 pixels, which
+  drops location details, and only their owner can load them.
+- **Recovery codes.** Ten at sign-up, each works once, stored as hashes. They also
+  replace "forgot password" emails, which the free plan can't send to customers.
 - **Sessions.** A random token in an `HttpOnly` cookie, stored as a hash, for 30
   days. Changing how an account is signed in to needs a sign-in from the last
-  ten minutes.
+  ten minutes, or the page asks for the password or passkey again.
+- **Authenticator app, optional.** When it is on, signing in asks for a six-digit
+  code after the password or passkey: five tries, and no code works twice. A recovery code
+  skips it, because a lost phone usually takes the app with it. The app's secret
+  is stored readable, which checking a code needs.
+- **Your data.** The security settings can download it, and can delete the
+  account and everything in it.
 - **Cost.** The database is Cloudflare D1 on the free plan. Over the free daily
   limit, accounts stop until midnight UTC and nothing is charged. The rest of
   the site and the contact form keep working.

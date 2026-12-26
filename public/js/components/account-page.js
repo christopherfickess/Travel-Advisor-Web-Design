@@ -1,179 +1,222 @@
-import { Component, html, link } from "../core.js";
+import { html, link } from "../core.js";
 import { callAccount } from "../lib/account-api.js";
+import { setAccountHint } from "../lib/account-hint.js";
 import { createPasskey, passkeysWork, usePasskey } from "../lib/passkeys.js";
-
-const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+import { squarePhoto } from "../lib/profile-photo.js";
+import { AccountView } from "./account-view.js";
+import { personIcon, profilePhoto } from "./person-icon.js";
 
 // <gta-account>
 // Signing up, signing in, and the account itself. Which of those shows depends
-// on what the server says, so nothing here is private until it answers.
-export class AccountPage extends Component {
+// on what the server says, so nothing here is private until it answers. The
+// menu links straight to a form with #sign-up or #sign-in.
+export class AccountPage extends AccountView {
   static tag = "gta-account";
 
-  render() {
-    return html`
-      <div class="account-view" data-view><p class="account-loading">Loading&hellip;</p></div>
-      <p class="account-status" role="status"></p>
-    `;
-  }
-
   afterRender() {
-    this.view = this.querySelector("[data-view]");
-    this.status = this.querySelector(".account-status");
-    this.load().catch((error) => {
-      this.view.innerHTML = "";
-      this.say(error.message);
+    super.afterRender();
+    window.addEventListener("hashchange", () => {
+      if (this.signedOut) this.showSignedOut();
     });
   }
 
   async load() {
     const account = await callAccount();
-    if (account.signedIn) this.showAccount(account);
-    else this.showSignIn();
-  }
-
-  say(message) {
-    this.status.textContent = message;
-  }
-
-  // Swaps the view. Moving focus to its heading tells screen reader users that it changed.
-  show(view, { focus = true } = {}) {
-    this.view.innerHTML = String(view);
-    this.say("");
-    if (focus) this.view.querySelector("h2")?.focus();
-  }
-
-  // Runs one step at a time: the button waits, and a failure is shown in words.
-  async run(button, work) {
-    button.disabled = true;
-    this.say("");
-    try {
-      await work();
-    } catch (error) {
-      this.say(error.message);
-    } finally {
-      button.disabled = false;
+    this.signedOut = !account.signedIn;
+    setAccountHint(account.signedIn ? { photo: account.photo } : null);
+    if (account.signedIn) {
+      // Drop #sign-in from the address, or signing out would open that form again.
+      history.replaceState(null, "", window.location.pathname);
+      this.showAccount(account);
+    } else {
+      this.showSignedOut();
     }
   }
 
-  onClick(action, work) {
-    const button = this.view.querySelector(`[data-action="${action}"]`);
-    button?.addEventListener("click", () => this.run(button, work));
+  showSignedOut() {
+    if (window.location.hash === "#sign-up") this.showSignUp();
+    else if (window.location.hash === "#sign-in") this.showSignIn();
+    else this.showStart();
   }
 
-  onSubmit(name, work) {
-    const form = this.view.querySelector(`form[data-form="${name}"]`);
-    form.addEventListener("submit", (event) => {
-      event.preventDefault();
-      this.run(form.querySelector("button"), () => work(form.elements));
-    });
-  }
-
-  showSignIn({ focus = false } = {}) {
+  showStart() {
     this.show(
       html`
-        <div class="account-doors">
-          <section class="portal-panel" aria-labelledby="sign-in-title">
-            <h2 id="sign-in-title" tabindex="-1">Sign in</h2>
-            <p>Use the fingerprint, face or screen lock you set up on this device.</p>
-            <button class="btn" type="button" data-action="sign-in">Sign in with a passkey</button>
-            <details class="account-recover">
-              <summary>Lost your device?</summary>
-              <form data-form="recover">
-                <label class="field"><span>Recovery code</span><input name="code" required maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" /></label>
-                <button class="btn btn-small" type="submit">Sign in with this code</button>
-              </form>
-            </details>
-          </section>
-          <section class="portal-panel" aria-labelledby="sign-up-title">
-            <h2 id="sign-up-title" tabindex="-1">Create an account</h2>
-            <p>There is no password. Your device makes a passkey, and your fingerprint or face never leaves it.</p>
-            <form data-form="sign-up">
-              <label class="field"><span>Name for the account</span><input name="name" required maxlength="40" autocomplete="off" placeholder="A made-up name is best" /></label>
-              <button class="btn" type="submit">Create account with a passkey</button>
-            </form>
-          </section>
-        </div>
+        <section class="portal-panel account-start" aria-labelledby="start-title">
+          <span class="account-picture">${personIcon}</span>
+          <h2 id="start-title" tabindex="-1">Welcome</h2>
+          <p>Sign in, or create a demo account to try it out.</p>
+          <a class="btn" href="#sign-in">Sign in</a>
+          <a class="btn btn-ghost" href="#sign-up">Create account</a>
+        </section>
       `,
-      { focus }
+      { focus: false }
     );
-    if (!passkeysWork()) this.say("This browser can't use passkeys. Try a current version of Chrome, Safari, Edge or Firefox.");
-    this.onClick("sign-in", async () => {
-      await callAccount("/sign-in", await usePasskey(await callAccount("/sign-in/options", {})));
-      await this.load();
+  }
+
+  showSignIn() {
+    this.show(html`
+      <section class="portal-panel account-form" aria-labelledby="sign-in-title">
+        <h2 id="sign-in-title" tabindex="-1">Sign in</h2>
+        <form data-form="sign-in">
+          <label class="field"><span>Username</span><input name="username" required maxlength="60" autocomplete="username" autocapitalize="none" spellcheck="false" /></label>
+          <div class="password-field">
+            <label class="field"><span>Password</span><input name="password" type="password" required maxlength="128" autocomplete="current-password" /></label>
+            ${this.showPasswordBox()}
+          </div>
+          <button class="btn" type="submit">Sign in</button>
+        </form>
+        <p class="account-or"><span>or</span></p>
+        <button class="btn btn-ghost" type="button" data-action="passkey">Use a passkey</button>
+        <details>
+          <summary>Forgot your password, or lost your device?</summary>
+          <form data-form="recover">
+            <label class="field"><span>One of your recovery codes</span><input name="code" required maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" /></label>
+            <button class="btn btn-small" type="submit">Continue</button>
+          </form>
+        </details>
+      </section>
+      <p class="account-next">New here? <a href="#sign-up">Create an account</a></p>
+    `);
+    const finish = async ({ needsCode }) => {
+      if (needsCode) this.showCodeStep();
+      else await this.load();
+    };
+    this.onSubmit("sign-in", async ({ username, password }) => finish(await callAccount("/sign-in/password", { username: username.value, password: password.value })));
+    this.onClick("passkey", async () => {
+      this.checkPasskeys();
+      await finish(await callAccount("/sign-in", await usePasskey(await callAccount("/sign-in/options", {}))));
     });
     this.onSubmit("recover", async ({ code }) => {
       await callAccount("/recover", { code: code.value });
-      await this.load();
-      this.say("You're signed in, and that code is now used up. Add a passkey to this device so you don't need another one.");
-    });
-    this.onSubmit("sign-up", async ({ name }) => {
-      const { recoveryCodes } = await callAccount("/sign-up", await createPasskey(await callAccount("/sign-up/options", { name: name.value })));
-      this.showRecoveryCodes(recoveryCodes);
+      this.showNewPassword();
     });
   }
 
-  // The only time the codes are shown: the server keeps no readable copy.
-  showRecoveryCodes(codes) {
+  showSignUp() {
     this.show(html`
-      <section class="portal-panel account-codes" aria-labelledby="codes-title">
-        <h2 id="codes-title" tabindex="-1">Save your recovery codes</h2>
-        <p>If you lose this device, one of these codes signs you in. Each works once. They won't be shown again, so keep them somewhere safe that isn't only on this device.</p>
-        <ol class="code-list">${codes.map((code) => html`<li><code>${code}</code></li>`)}</ol>
-        <div class="account-actions">
-          <button class="btn btn-small btn-ghost" type="button" data-action="copy">Copy</button>
-          <button class="btn btn-small btn-ghost" type="button" data-action="download">Download</button>
-        </div>
-        <form data-form="saved">
-          <label class="account-check"><input type="checkbox" required /><span>I have saved these codes</span></label>
-          <button class="btn" type="submit">Go to my account</button>
+      <section class="portal-panel account-form" aria-labelledby="sign-up-title">
+        <h2 id="sign-up-title" tabindex="-1">Create account</h2>
+        <form data-form="sign-up">
+          <label class="field"><span>Username</span><input name="username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9._\\-]+" title="Letters, numbers, dots, dashes and underscores" autocomplete="username" autocapitalize="none" spellcheck="false" /></label>
+          ${this.newPasswordField()}
+          <button class="btn" type="submit">Create account</button>
+        </form>
+        <p class="account-or"><span>or</span></p>
+        <button class="btn btn-ghost" type="button" data-action="passkey">Use a passkey instead</button>
+        <p class="account-hint">Pick a username first. A passkey signs you in with your fingerprint, face or screen lock, so there is no password to remember.</p>
+      </section>
+      <p class="account-next">Already have an account? <a href="#sign-in">Sign in</a></p>
+    `);
+    const finish = ({ recoveryCodes }) => {
+      this.signedOut = false;
+      this.showRecoveryCodes(recoveryCodes, { done: "Go to my account" });
+    };
+    this.onSubmit("sign-up", async ({ username, password }) => finish(await callAccount("/sign-up/password", { username: username.value, password: password.value })));
+    this.onClick("passkey", async () => {
+      const { username } = this.view.querySelector("form").elements;
+      if (!username.reportValidity()) return;
+      this.checkPasskeys();
+      finish(await callAccount("/sign-up", await createPasskey(await callAccount("/sign-up/options", { username: username.value }))));
+    });
+  }
+
+  checkPasskeys() {
+    if (!passkeysWork()) throw new Error("This browser can't use passkeys. Use a password instead.");
+  }
+
+  // After a recovery code. It is used up by now, so this is the moment to set a new way in.
+  showNewPassword() {
+    this.signedOut = false;
+    this.show(html`
+      <section class="portal-panel account-form" aria-labelledby="new-password-title">
+        <h2 id="new-password-title" tabindex="-1">Choose a new password</h2>
+        <p>You're signed in, and that recovery code is now used up.</p>
+        <form data-form="new-password">
+          ${this.newPasswordField("New password")}
+          <div class="account-actions">
+            <button class="btn" type="submit">Save password</button>
+            <button class="btn btn-ghost" type="button" data-action="skip">Skip</button>
+          </div>
         </form>
       </section>
     `);
-    const text = `Recovery codes for ${window.location.host}\nEach code works once.\n\n${codes.join("\n")}\n`;
-    this.onClick("copy", async () => {
+    this.onSubmit("new-password", async ({ password }) => {
+      await callAccount("/password", { password: password.value });
+      await this.load();
+      this.say("Your new password is saved, and every other device is signed out.");
+    });
+    this.onClick("skip", () => this.load());
+  }
+
+  // Only for accounts with an authenticator app turned on.
+  showCodeStep() {
+    this.show(html`
+      <section class="portal-panel" aria-labelledby="code-title">
+        <h2 id="code-title" tabindex="-1">Enter your code</h2>
+        <p>Open your authenticator app and type the six digits it shows for this site.</p>
+        <form data-form="code">
+          <label class="field"><span>Six-digit code</span><input name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" /></label>
+          <div class="account-actions">
+            <button class="btn" type="submit">Sign in</button>
+            <button class="btn btn-ghost" type="button" data-action="back">Start again</button>
+          </div>
+        </form>
+      </section>
+      <p class="account-next">Lost your phone? Start again, choose "Forgot your password", and use a recovery code.</p>
+    `);
+    this.onSubmit("code", async ({ code }) => {
       try {
-        await navigator.clipboard.writeText(text);
-      } catch {
-        throw new Error("The codes couldn't be copied. Download them or write them down.");
+        await callAccount("/sign-in/code", { code: code.value });
+      } catch (error) {
+        code.value = "";
+        if (error.code === "restart") this.showSignIn();
+        throw error;
       }
-      this.say("Copied.");
+      await this.load();
     });
-    this.onClick("download", async () => {
-      const file = document.createElement("a");
-      file.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-      file.download = "gredin-recovery-codes.txt";
-      file.click();
-      setTimeout(() => URL.revokeObjectURL(file.href), 1000);
-    });
-    this.onSubmit("saved", () => this.load());
+    this.onClick("back", async () => this.showSignIn());
   }
 
   showAccount(account) {
     this.show(html`
       <section class="portal-panel" aria-labelledby="account-title">
-        <h2 id="account-title" tabindex="-1">Hello, ${account.name}</h2>
-        <p>You're signed in on this device.</p>
-        <dl class="account-facts">
-          <div><dt>Passkeys</dt><dd>${account.passkeys}</dd></div>
-          <div><dt>Recovery codes left</dt><dd>${account.recoveryCodesLeft}</dd></div>
-          <div><dt>Account created</dt><dd>${new Date(account.createdAt * 1000).toLocaleDateString("en-US", { dateStyle: "long" })}</dd></div>
-        </dl>
+        <div class="account-who">
+          <span class="account-picture">${account.photo ? profilePhoto(account.photo) : personIcon}</span>
+          <div>
+            <h2 id="account-title" tabindex="-1">Hello, ${account.name}</h2>
+            <p>Member since ${new Date(account.createdAt * 1000).toLocaleDateString("en-US", { dateStyle: "long" })}</p>
+          </div>
+        </div>
         <div class="account-actions">
-          <button class="btn btn-small" type="button" data-action="add-passkey">Add a passkey on this device</button>
+          <label class="btn btn-small btn-ghost photo-button">${account.photo ? "Change photo" : "Add a photo"}<input class="visually-hidden" type="file" accept="image/*" data-photo /></label>
+          ${account.photo ? html`<button class="btn btn-small btn-ghost" type="button" data-action="remove-photo">Remove photo</button>` : ""}
+        </div>
+        <p class="account-hint">Only you see your photo.</p>
+        <div class="account-actions account-main-actions">
+          <a class="btn btn-small" href="${link("account/security/")}">Security settings</a>
           <button class="btn btn-small btn-ghost" type="button" data-action="sign-out">Sign out</button>
         </div>
       </section>
       <p class="account-next">Planning something? <a href="${link("#contact")}">Book a free planning call</a> or <a href="${link("destinations/")}">read the guides</a>.</p>
     `);
-    this.onClick("add-passkey", async () => {
-      await callAccount("/passkeys", await createPasskey(await callAccount("/passkeys/options", {})));
+    const picker = this.view.querySelector("[data-photo]");
+    picker.addEventListener("change", () =>
+      this.run(picker, async () => {
+        if (!picker.files[0]) return;
+        await callAccount("/photo", await squarePhoto(picker.files[0]));
+        await this.load();
+        this.say("Photo saved.");
+      })
+    );
+    this.onClick("remove-photo", async () => {
+      await callAccount("/photo/remove", {});
       await this.load();
-      this.say(`Passkey added. You now have ${plural(account.passkeys + 1, "passkey")}.`);
+      this.say("Photo removed.");
     });
     this.onClick("sign-out", async () => {
       await callAccount("/sign-out", {});
-      this.showSignIn({ focus: true });
+      await this.load();
       this.say("You're signed out.");
     });
   }

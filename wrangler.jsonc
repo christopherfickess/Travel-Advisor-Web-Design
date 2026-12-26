@@ -3,6 +3,7 @@
   "name": "travel-advisor", // the project in Cloudflare must have the same name
   "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"], // node:crypto, for hashing passwords
 
   // The site's address. The build uses it for canonical links, link previews and
   // the sitemap. The first deploy creates its DNS record and certificate.
@@ -33,6 +34,10 @@
   // Customer accounts (worker/account/), in Cloudflare's free database. It is found by its name.
   // tools/setup-cloudflare.mjs creates it, and tools/deploy.mjs applies the files in migrations/.
   "d1_databases": [{ "binding": "DB", "database_name": "travel-advisor", "migrations_dir": "migrations" }],
+
+  // Hashes passwords (worker/account/hasher.js). It stores nothing, and the free plan includes it.
+  "durable_objects": { "bindings": [{ "name": "PASSWORD_HASHER", "class_name": "PasswordHasher" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PasswordHasher"] }],
 
   "observability": { "enabled": true }
 

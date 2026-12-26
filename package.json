@@ -26,6 +26,7 @@
     "wrangler": "^4.177.0"
   },
   "dependencies": {
-    "@simplewebauthn/server": "^14.2.1"
+    "@simplewebauthn/server": "^14.2.1",
+    "uqr": "^0.1.3"
   }
 }

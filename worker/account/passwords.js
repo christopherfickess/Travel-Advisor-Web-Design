@@ -1,0 +1,81 @@
+// Usernames and passwords.
+import { ApiError, now } from "./http.js";
+
+const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{2,29}$/i;
+const MIN_LENGTH = 12;
+const MAX_LENGTH = 128;
+const MIN_DIFFERENT = 5;
+const MAX_TRIES = 10;
+const TRIES_WINDOW = 15 * 60;
+// Checked when there is no such account or no password on it, so that answer takes as long as any other.
+const NOBODY = "scrypt$32768$8$3$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+
+async function askHasher(env, username, body) {
+  // One hasher per username, so one busy account doesn't hold up the others.
+  const hasher = env.PASSWORD_HASHER.get(env.PASSWORD_HASHER.idFromName(username.toLowerCase()));
+  const response = await hasher.fetch("https://hasher/", { method: "POST", body: JSON.stringify(body) });
+  if (!response.ok) throw new Error(`The password hasher answered ${response.status}`);
+  return response.json();
+}
+
+export function checkUsername(typed) {
+  const username = String(typed ?? "").trim();
+  if (!USERNAME_PATTERN.test(username)) throw new ApiError(400, "Pick a username of 3 to 30 letters, numbers, dots, dashes or underscores.");
+  return username;
+}
+
+export async function refuseTakenUsername(env, username) {
+  if (await env.DB.prepare("SELECT 1 FROM users WHERE lower(name) = lower(?)").bind(username).first()) throw usernameTaken();
+}
+const usernameTaken = () => new ApiError(400, "That username is taken. Pick another one.");
+
+// Runs the statements that create an account. Somebody may have taken the name since it was checked.
+export async function createUser(env, { id, name }, statements) {
+  try {
+    await env.DB.batch([env.DB.prepare("INSERT INTO users (id, name, created_at) VALUES (?, ?, ?)").bind(id, name, now()), ...statements]);
+  } catch (error) {
+    if (/UNIQUE constraint failed: index 'users_by_name'/.test(error.message)) throw usernameTaken();
+    throw error;
+  }
+}
+
+function checkNewPassword(value, username) {
+  const password = typeof value === "string" ? value : "";
+  if (password.length < MIN_LENGTH) throw new ApiError(400, `Use at least ${MIN_LENGTH} characters. A few random words work well.`);
+  if (password.length > MAX_LENGTH) throw new ApiError(400, `Use at most ${MAX_LENGTH} characters.`);
+  if (new Set(password).size < MIN_DIFFERENT || (username.length > 2 && password.toLowerCase().includes(username.toLowerCase()))) throw new ApiError(400, "That password is easy to guess. Don't repeat characters or use your username in it.");
+  return password;
+}
+
+// Returns the statement that saves the password.
+export async function newPassword(env, { id, name }, typed) {
+  const { hash } = await askHasher(env, name, { password: checkNewPassword(typed, name) });
+  return env.DB.prepare("INSERT INTO passwords (user_id, hash, changed_at) VALUES (?1, ?2, ?3) ON CONFLICT (user_id) DO UPDATE SET hash = ?2, changed_at = ?3").bind(id, hash, now());
+}
+
+// Counts the try before checking it, so many at once can't slip past the limit.
+async function countTry(env, username) {
+  const time = now();
+  const [, counted] = await env.DB.batch([
+    env.DB.prepare("DELETE FROM password_tries WHERE started_at <= ?").bind(time - TRIES_WINDOW),
+    env.DB.prepare("INSERT INTO password_tries (username, tries, started_at) VALUES (?, 1, ?) ON CONFLICT (username) DO UPDATE SET tries = tries + 1 RETURNING tries").bind(username, time),
+  ]);
+  if (counted.results[0].tries > MAX_TRIES) throw new ApiError(429, "Too many wrong passwords. Wait 15 minutes, or use a passkey or a recovery code.");
+}
+
+// Returns the id of the user the username and password belong to.
+export async function acceptPassword(env, typedUsername, typedPassword) {
+  const username = String(typedUsername ?? "").trim().toLowerCase().slice(0, 60);
+  const password = String(typedPassword ?? "").slice(0, MAX_LENGTH + 1);
+  if (!username || !password) throw new ApiError(400, "Enter your username and password.");
+  await countTry(env, username);
+  const saved = await env.DB.prepare("SELECT user_id, hash FROM users JOIN passwords ON passwords.user_id = users.id WHERE lower(name) = lower(?)").bind(username).first();
+  const { matches } = await askHasher(env, username, { password, stored: saved?.hash ?? NOBODY });
+  if (!saved || !matches) throw new ApiError(400, "That username and password don't match an account.");
+  await env.DB.prepare("DELETE FROM password_tries WHERE username = ?").bind(username).run();
+  return saved.user_id;
+}
+
+export async function hasPassword(env, userId) {
+  return Boolean(await env.DB.prepare("SELECT 1 FROM passwords WHERE user_id = ?").bind(userId).first());
+}
