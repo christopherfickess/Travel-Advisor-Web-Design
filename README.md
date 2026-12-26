@@ -40,10 +40,10 @@ domain, registers your inbox, and deploys. The deploy creates the web address wi
 certificate. Setup only adds what is missing, so it is safe to run again.
 
 1. **Create a Cloudflare API token.** Open [this link](https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_routes%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22account_settings%22%2C%22type%22%3A%22read%22%7D%5D&accountId=%2A&zoneId=all&name=Travel%20Advisor%20deploy),
-   which fills in the first five permissions, and add the last three yourself.
+   which fills in the first five permissions, and add the last four yourself.
    Under Zone Resources, choose only `starlight-dogfood.me`. If you saved the
    token you made for the portfolio's pipeline, you can use that one instead:
-   it needs D1 added, and has the rest.
+   it needs D1 and Turnstile added, and has the rest.
 
    | Scope | Permission | Access | Why |
    | --- | --- | --- | --- |
@@ -55,6 +55,7 @@ certificate. Setup only adds what is missing, so it is safe to run again.
    | Account | **Email Sending** | Edit | Turn on the contact form's sender |
    | Account | **Email Routing Addresses** | Edit | Register your inbox |
    | Account | **D1** | Edit | Create and update the accounts database |
+   | Account | **Turnstile** | Edit | Create the bot check for sign-up (optional) |
 
    To add a permission to a token you already have, open
    [API Tokens](https://dash.cloudflare.com/profile/api-tokens), choose **...** >
@@ -262,6 +263,11 @@ shows a person icon, or a profile photo once somebody adds one.
   one account can confirm it. PINs and links are stored as hashes. A PIN allows five tries in 30 minutes. Resend's free plan sends
   100 emails a day, so resets and alerts have a share that sign-ups can't use up.
   Without the `RESEND_API_KEY` secret no emails are sent and the rest keeps working.
+- **Bots.** Signing up needs Cloudflare Turnstile (`worker/account/bot-check.js`), which
+  is free and mostly invisible. The pipeline creates it. Without the Turnstile
+  permission it warns, and sign-up works without the check. Only `/account/` may
+  load it (see `public/_headers`). One network can ask for ten PINs and reset
+  links a day, and try 40 wrong passwords in 15 minutes.
 - **Mistakes** are shown under their own field (`public/js/lib/field-errors.js`). The
   server checks everything again, and names the field in its answer. A refused
   sign-in doesn't say whether the username or the password was wrong.

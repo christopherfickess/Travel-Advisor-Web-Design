@@ -4154,3 +4154,7 @@ gta-save-trip {
 .pills-row:last-child {
   padding-bottom: 4rem;
 }
+
+.bot-check {
+  width: 100%;
+}

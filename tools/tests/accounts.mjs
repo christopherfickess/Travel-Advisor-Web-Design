@@ -14,20 +14,33 @@ const folder = mkdtempSync(join(tmpdir(), "accounts-"));
 const wrangler = "node_modules/wrangler/bin/wrangler.js";
 const migrated = spawnSync(process.execPath, [wrangler, "d1", "migrations", "apply", "DB", "--local", "--persist-to", folder], { encoding: "utf8" });
 assert.equal(migrated.status, 0, migrated.stderr);
-// Stands in for Resend and keeps the emails.
+// Stands in for Resend, and keeps the emails, and for Cloudflare's bot check, whose tokens work once.
 const emails = [];
+const botTokens = new Set();
 const resend = createServer((request, response) => {
   let body = "";
-  request.on("data", (part) => (body += part)).on("end", () => { emails.push(JSON.parse(body)); response.setHeader("content-type", "application/json"); response.end('{"id":"1"}'); });
+  request.on("data", (part) => (body += part)).on("end", () => {
+    response.setHeader("content-type", "application/json");
+    if (request.url === "/siteverify") return response.end(JSON.stringify({ success: botTokens.delete(new URLSearchParams(body).get("response")), hostname: "localhost" }));
+    emails.push(JSON.parse(body)); response.end('{"id":"1"}');
+  });
 }).listen(4523);
 async function emailAbout(subject) {
   for (let i = 0; i < 50; i++) { const at = emails.findIndex((email) => email.subject.includes(subject)); if (at >= 0) return emails.splice(at, 1)[0]; await new Promise((r) => setTimeout(r, 100)); }
   throw new Error(`No email about "${subject}" came`);
 }
 const linkIn = (email) => email.text.match(/http\S+/)[0];
-const server = spawn(process.execPath, [wrangler, "dev", "--port", String(PORT), "--host", `localhost:${PORT}`, "--upstream-protocol", "http", "--persist-to", folder, "--var", "CONTACT_TO:owner@example.com", "--var", "RESEND_API_KEY:test", "--var", "RESEND_URL:http://localhost:4523/", "--show-interactive-dev-session=false"], { stdio: "ignore" });
+const server = spawn(process.execPath, [wrangler, "dev", "--port", String(PORT), "--host", `localhost:${PORT}`, "--upstream-protocol", "http", "--persist-to", folder, "--var", "CONTACT_TO:owner@example.com", "--var", "RESEND_API_KEY:test", "--var", "RESEND_URL:http://localhost:4523/", "--var", "TURNSTILE_URL:http://localhost:4523/siteverify", "--var", "TURNSTILE_SITE_KEY:site-key", "--var", "TURNSTILE_SECRET:bot-secret", "--show-interactive-dev-session=false"], { stdio: "ignore" });
 process.on("exit", () => { server.kill(); rmSync(folder, { recursive: true, force: true }); });
 for (let i = 0; ; i++) { try { if ((await fetch(`${BASE}/api/account`)).ok) break; } catch {} if (i > 120) throw new Error("wrangler dev did not start"); await new Promise((r) => setTimeout(r, 500)); }
+
+{
+  // Only the page with the sign-up form may load Cloudflare's bot check.
+  const policyOf = async (path) => (await fetch(BASE + path)).headers.get("content-security-policy");
+  const [form, other] = [await policyOf("/account/"), await policyOf("/account/security/")];
+  assert.equal(form.replace(" https://challenges.cloudflare.com", "").replace(" frame-src https://challenges.cloudflare.com;", ""), other);
+  assert.ok(!other.includes("challenges"));
+}
 
 const ok = (message) => console.log("ok " + message);
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ["--no-sandbox"] });
@@ -36,6 +49,10 @@ let addresses = 0;
 // A device of its own: separate cookies and a separate fingerprint reader.
 async function device() {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+  // The bot check's script. It hands out a token shortly after it is shown or reset.
+  await context.exposeFunction("newBotToken", () => { const token = `token-${Math.random()}`; botTokens.add(token); return token; });
+  await context.route("https://challenges.cloudflare.com/**", (route) => route.fulfill({ contentType: "text/javascript", body: `
+    window.turnstile = { render(box, options) { this.go = () => setTimeout(async () => options.callback(await newBotToken()), 200); this.go(); return "1"; }, reset() { this.go(); } };` }));
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
   const errors = [];
