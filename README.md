@@ -100,6 +100,7 @@ public/                       everything that is published
   sitemap.xml, robots.txt     for search engines                  (generated)
   _headers                    security headers
   css/style.css               tokens, layout, components, responsive rules
+  js/backdrops.js             the scenic photos behind headers and bands
   js/data.js                  site settings and home page content
   js/destinations.js          destination content (one entry per city)
   js/travel-info.js           advisories, hurricane season, airlines, shopping, packing
@@ -156,7 +157,15 @@ Each photo is stored at three widths, `img/<city>/<name>-640.webp`,
 and `height`. `js/lib/photo.js` builds the responsive `srcset`; an
 optional `position` ("50% 30%") sets how it crops.
 
-The travel photos are our own, refined with
+The backgrounds on the home page, Destinations, Field notes and Travel
+essentials are listed in `js/backdrops.js`. They are scenic photos from
+Unsplash, free to use under the [Unsplash License](https://unsplash.com/license),
+with each photographer and source page recorded there. They are stored in
+`img/scenic/`, are not from our own trips, and are not counted as such. The
+backgrounds on the guides and on each field note are the city's own photos.
+Only add photos that are ours or whose licence allows reuse.
+
+The travel photos in the city folders are our own, refined with
 `tools/photos/refine-photos.py`: haze and colour correction, crops
 (for example to remove the phone's "Galaxy S24 Ultra" watermark), blurred
 number plates, and all EXIF/GPS metadata stripped. Run it on new photos

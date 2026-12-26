@@ -1,4 +1,5 @@
 import { Component, html, link, resolve } from "../core.js";
+import { Photo } from "../lib/photo.js";
 import { Seasons, MONTHS, MONTH_NAMES } from "../lib/seasons.js";
 
 // <gta-months data-from="destinationOrder">
@@ -89,17 +90,26 @@ export class NotePage extends Component {
   render(note) {
     const place = resolve(`destinations.${note.guide}`);
     return html`
-      <article class="note">
-        <a class="note-back" href="${link("field-notes/")}">Field notes</a>
-        <p class="note-date">${note.date}</p>
-        <h1>${note.title}</h1>
+      <article>
+        <header class="note-head has-backdrop">
+          ${place?.cardPhoto ? new Photo(place.cardPhoto).backdrop() : ""}
+          <a class="note-back" href="${link("field-notes/")}">Field notes</a>
+          <p class="note-date">${note.date}</p>
+          <h1>${note.title}</h1>
+        </header>
+        <div class="note">
         <div class="note-body">${note.body.map((p) => html`<p>${p}</p>`)}</div>
         ${place
           ? html`<p class="note-guide">More in the <a href="${link(`destinations/${note.guide}/`)}">${place.name} guide</a>.</p>`
           : ""}
         <p class="guide-checked">Facts checked in November 2026. Fares, prices, and hours change; confirm them on the official sites before you go.</p>
+        </div>
       </article>
     `;
+  }
+
+  afterRender() {
+    Photo.applyPositions(this);
   }
 }
 

@@ -2785,3 +2785,174 @@ gta-months {
 .guide-section > ul + .guide-checked {
   margin-top: 0.75rem;
 }
+
+/* ==========================================================
+   v2.3 - photo backdrops: a scenic photo behind the page
+   headers, the dark bands and the contact form. The photos are
+   chosen in js/backdrops.js. A dark layer over each one keeps
+   white text readable.
+   ========================================================== */
+.has-backdrop {
+  --scrim: linear-gradient(rgba(12, 24, 30, 0.62), rgba(12, 24, 30, 0.62));
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--ink);
+  color: #fff;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  max-width: none !important;
+  height: 100%;
+  object-fit: cover;
+}
+
+.has-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--scrim);
+}
+
+/* How each shared photo crops. */
+[data-backdrop="home"] {
+  object-position: 52% 40%;
+}
+
+[data-backdrop="how"] {
+  object-position: 70% 70%;
+}
+
+[data-backdrop="quote"] {
+  object-position: 50% 40%;
+}
+
+[data-backdrop="contact"] {
+  object-position: 45% 50%;
+}
+
+[data-backdrop="destinations"] {
+  object-position: 50% 62%;
+}
+
+[data-backdrop="field-notes"] {
+  object-position: 50% 45%;
+}
+
+[data-backdrop="packing"] {
+  object-position: 50% 48%;
+}
+
+/* Edge to edge, with the content still in the page's column. */
+main > .has-backdrop,
+.note-head {
+  max-width: none;
+  padding-left: max(var(--gutter), calc((100% - var(--max)) / 2));
+  padding-right: max(var(--gutter), calc((100% - var(--max)) / 2));
+}
+
+.has-backdrop :focus-visible {
+  outline-color: var(--saffron);
+}
+
+/* home hero */
+.hero.has-backdrop {
+  --scrim:
+    linear-gradient(to right, rgba(12, 24, 30, 0.7) 0%, rgba(12, 24, 30, 0.55) 35%, rgba(12, 24, 30, 0.05) 85%),
+    linear-gradient(to top, rgba(12, 24, 30, 0.4), rgba(12, 24, 30, 0.05) 60%);
+  min-height: min(88vh, 860px);
+}
+
+.has-backdrop .lede,
+.has-backdrop .scroll-cue,
+.page-head.has-backdrop p,
+.contact.has-backdrop .contact-copy p,
+.guide-cta.has-backdrop p,
+.note-head .note-date,
+.note-head .note-back {
+  color: #fff;
+}
+
+.has-backdrop .scroll-cue:hover {
+  color: var(--saffron);
+}
+
+.has-backdrop .btn-ghost {
+  color: #fff;
+  box-shadow: inset 0 0 0 1.5px #fff;
+}
+
+.has-backdrop .btn-ghost:hover {
+  background: #fff;
+  color: var(--ink);
+}
+
+.hero .itinerary {
+  color: var(--ink);
+  border-color: transparent;
+}
+
+/* how it works */
+.how.has-backdrop {
+  --scrim: linear-gradient(rgba(12, 24, 30, 0.64), rgba(12, 24, 30, 0.64));
+}
+
+.has-backdrop .steps p,
+.has-backdrop .quote-points {
+  color: #e6ecea;
+}
+
+/* page headers */
+main > .page-head.has-backdrop,
+.note-head {
+  --scrim: linear-gradient(to top, rgba(12, 24, 30, 0.78), rgba(12, 24, 30, 0.35));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  min-height: clamp(300px, 48vh, 460px);
+  padding-top: 5rem;
+  padding-bottom: clamp(2rem, 1rem + 3vw, 3.5rem);
+}
+
+.note-head h1 {
+  max-width: 22ch;
+  margin-bottom: 0;
+  font-size: clamp(2rem, 1.2rem + 3vw, 3.4rem);
+}
+
+/* contact: the form sits on its own sheet */
+.contact.has-backdrop {
+  --scrim: linear-gradient(to right, rgba(12, 24, 30, 0.75), rgba(12, 24, 30, 0.4));
+  border-top: 0;
+}
+
+.contact.has-backdrop .contact-form {
+  padding: clamp(1.25rem, 0.75rem + 2vw, 2.25rem);
+  border-radius: 18px;
+  background: var(--mist);
+  color: var(--ink);
+}
+
+/* the closing call to action on each guide */
+.guide-cta.has-backdrop {
+  margin: clamp(2.5rem, 1.5rem + 3vw, 4rem) 0;
+  padding: clamp(3rem, 2rem + 5vw, 6rem) clamp(1.25rem, 0.5rem + 3vw, 3.5rem);
+  border-bottom: 0;
+  border-radius: 18px;
+}
+
+@media (max-width: 860px) {
+  .hero.has-backdrop {
+    --scrim: linear-gradient(rgba(12, 24, 30, 0.5), rgba(12, 24, 30, 0.6) 15%, rgba(12, 24, 30, 0.6) 35%, rgba(12, 24, 30, 0.35));
+  }
+
+  .contact.has-backdrop {
+    --scrim: linear-gradient(rgba(12, 24, 30, 0.6), rgba(12, 24, 30, 0.6));
+  }
+}

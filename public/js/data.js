@@ -5,6 +5,7 @@
 import { destinations, destinationOrder, regions } from "./destinations.js";
 import { notes } from "./notes.js";
 import { testimonials } from "./testimonials.js";
+import { backdrops } from "./backdrops.js";
 import { travelInfo, essentials } from "./travel-info.js";
 
 // Merge the extra guide sections (hurricane cautions, advisories, airlines,
@@ -99,6 +100,7 @@ export const content = {
     cta: { label: "Book a free planning call", href: "#contact" },
   },
 
+  backdrops,
   notes,
   testimonials,
   essentials,
