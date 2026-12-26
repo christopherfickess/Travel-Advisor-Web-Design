@@ -4143,3 +4143,7 @@ gta-save-trip {
     bottom: calc(4.4rem + env(safe-area-inset-bottom, 0));
   }
 }
+
+.bot-check {
+  width: 100%;
+}
