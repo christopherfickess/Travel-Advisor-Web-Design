@@ -18,7 +18,7 @@ for (const line of readFileSync(join(ROOT, "_headers"), "utf8").split("\n")) {
 // H2=1 serves over HTTP/2 with a throwaway certificate, like a real host does, so
 // Lighthouse timings are not skewed by HTTP/1.1's six-connection limit.
 const handler = (req, res) => {
-  if (req.url === SIGNED_OUT.path) return res.writeHead(200, { ...headers, "Content-Type": "application/json" }).end(SIGNED_OUT.body);
+  if (req.url.startsWith(SIGNED_OUT.prefix)) return res.writeHead(200, { ...headers, "Content-Type": "application/json" }).end(SIGNED_OUT.body);
   let f = join(ROOT, decodeURIComponent(req.url.split("?")[0]));
   if (existsSync(f) && statSync(f).isDirectory()) f = join(f, "index.html");
   if (!f.startsWith(ROOT) || !existsSync(f)) return res.writeHead(404, headers).end("not found");

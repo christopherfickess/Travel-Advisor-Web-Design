@@ -31,7 +31,7 @@ for (const line of readFileSync(join(ROOT, "_headers"), "utf8").split("\n")) {
 }
 
 const server = createServer((req, res) => {
-  if (req.url === SIGNED_OUT.path) { res.writeHead(200, { ...headers, "Content-Type": "application/json" }).end(SIGNED_OUT.body); return; }
+  if (req.url.startsWith(SIGNED_OUT.prefix)) { res.writeHead(200, { ...headers, "Content-Type": "application/json" }).end(SIGNED_OUT.body); return; }
   let p = decodeURIComponent(req.url.split("?")[0]);
   let f = join(ROOT, p);
   if (existsSync(f) && statSync(f).isDirectory()) f = join(f, "index.html");

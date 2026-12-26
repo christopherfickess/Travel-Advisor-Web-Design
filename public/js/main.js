@@ -18,6 +18,7 @@ import { ProofStrip, DestinationPills, Faq, FeaturedTrips, About, FeesNote, Quot
 import { MonthPicker, Testimonials, NoteList, NotePage, Essentials } from "./components/explore.js";
 import { ClientPortal, PortalPreview } from "./components/client-portal.js";
 import { AccountPage } from "./components/account-page.js";
+import { SecuritySettings } from "./components/security-settings.js";
 import { ContactForm } from "./components/contact-form.js";
 import { Lightbox } from "./lib/lightbox.js";
 
@@ -54,6 +55,7 @@ setStore(content);
   ClientPortal,
   PortalPreview,
   AccountPage,
+  SecuritySettings,
 ].forEach((C) => C.define());
 
 ContactForm.attach()?.prefillFromQuery().prepareCallTime();

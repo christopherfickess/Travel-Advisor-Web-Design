@@ -247,6 +247,27 @@ await writeFile(
   })
 );
 
+await mkdir(join(root, "account", "security"), { recursive: true });
+await writeFile(
+  join(root, "account", "security", "index.html"),
+  page({
+    depth: 2,
+    title: `Security settings | ${site.name}`,
+    description: "Passkeys, signed-in devices, two-step sign-in, and your data.",
+    themeColor: "#14262E",
+    path: "account/security/",
+    indexed: false,
+    main: `    <section class="page-head is-plain">
+      <p class="account-back"><a href="../">Your account</a></p>
+      <h1>Security settings</h1>
+    </section>
+    <section class="account">
+      <gta-security></gta-security>
+      <noscript><p>Accounts need JavaScript.</p></noscript>
+    </section>`,
+  })
+);
+
 // Privacy.
 await mkdir(join(root, "privacy"), { recursive: true });
 await writeFile(

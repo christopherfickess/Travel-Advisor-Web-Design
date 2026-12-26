@@ -6,7 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
 import { getPlatformProxy } from "wrangler";
+import { codeAt, stepAt, toBase32 } from "../../worker/account/authenticator.js";
 import { newRecoveryCodes, normalizeCode } from "../../worker/account/recovery.js";
+import { waitForCode } from "../../worker/account/passkeys.js";
 import { deviceName } from "../../worker/account/sessions.js";
 import worker from "../../worker/index.js";
 
@@ -135,4 +137,108 @@ test("devices are described in words", () => {
   assert.equal(named("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36 Edg/140.0"), "Edge on Windows");
   assert.equal(named("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"), "Safari on iPhone");
   assert.equal(named(""), "A browser on an unknown device");
+});
+
+// ---------- security settings ----------
+const refresh = (cookie) => env.DB.prepare("UPDATE sessions SET verified_at = unixepoch()").run().then(() => cookie);
+const addPasskey = (id, user = "pat") =>
+  env.DB.prepare("INSERT INTO passkeys (id, user_id, public_key, counter, transports, label, created_at, last_used_at) VALUES (?, ?, x'00', 0, '[]', 'Phone', 1, 1)").bind(id, user).run();
+const currentCode = (secret, steps = 0) => codeAt(secret, stepAt(Date.now() / 1000) + steps);
+
+test("authenticator codes match the published test values (RFC 6238)", async () => {
+  const secret = toBase32(new TextEncoder().encode("12345678901234567890"));
+  assert.equal(secret, "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
+  for (const [seconds, code] of [[59, "287082"], [1111111109, "081804"], [1234567890, "005924"], [20000000000, "353130"]]) assert.equal(await codeAt(secret, stepAt(seconds)), code);
+});
+
+test("the authenticator app turns on with a right code, and can't be swapped while it is on", async () => {
+  const cookie = await signIn();
+  const { secret, link, qr } = await (await post("/authenticator/setup", {}, { cookie })).json();
+  assert.ok(link.includes(secret) && qr.size > 20);
+  assert.equal((await post("/authenticator/turn-on", { code: "12" }, { cookie })).status, 400);
+  assert.equal((await (await worker.fetch(new Request(`${SITE}/api/account/security`, { headers: { cookie } }), env)).json()).authenticatorOn, false);
+  assert.equal((await post("/authenticator/turn-on", { code: await currentCode(secret) }, { cookie })).status, 200);
+  assert.equal((await post("/authenticator/setup", {}, { cookie })).status, 400);
+  assert.equal((await post("/authenticator/turn-off", {}, { cookie })).status, 200);
+  assert.equal((await post("/authenticator/setup", {}, { cookie })).status, 200);
+});
+
+test("the code step allows five tries, and no code twice", async () => {
+  const cookie = await signIn();
+  const { secret } = await (await post("/authenticator/setup", {}, { cookie })).json();
+  const used = await currentCode(secret);
+  await post("/authenticator/turn-on", { code: used }, { cookie });
+  const waiting = async () => (await waitForCode(env, "pat")).split(";")[0];
+
+  let step = await waiting();
+  assert.deepEqual(await (await get(step)).json(), { signedIn: false }, "waiting for a code is not signed in");
+  assert.equal((await post("/sign-in/code", { code: used }, { cookie: step })).status, 400, "the code that turned it on is used up");
+  assert.equal((await post("/sign-in/code", { code: await currentCode(secret, 1) }, { cookie: step })).status, 200);
+  assert.equal((await post("/sign-in/code", { code: await currentCode(secret, 1) }, { cookie: step })).status, 400, "the step is over");
+
+  await env.DB.prepare("UPDATE authenticators SET last_step = 0").run();
+  step = await waiting();
+  for (let i = 0; i < 5; i++) await post("/sign-in/code", { code: "nope" }, { cookie: step });
+  const late = await post("/sign-in/code", { code: await currentCode(secret) }, { cookie: step });
+  assert.equal((await late.json()).code, "restart", "a right code after five wrong ones is too late");
+});
+
+test("every change that matters needs a recent sign-in", async () => {
+  const cookie = await signIn();
+  await env.DB.prepare("UPDATE sessions SET verified_at = verified_at - 3600").run();
+  for (const path of ["/passkeys/remove", "/recovery-codes", "/authenticator/setup", "/authenticator/turn-on", "/authenticator/turn-off", "/delete"]) {
+    const response = await post(path, {}, { cookie });
+    assert.equal(response.status, 403, path);
+    assert.equal((await response.json()).code, "verify", path);
+    assert.equal((await post(path)).status, 401, path);
+  }
+  await refresh();
+  assert.equal((await post("/recovery-codes", {}, { cookie })).status, 200);
+});
+
+test("passkeys can be renamed and removed, but not the last one or somebody else's", async () => {
+  await env.DB.prepare("INSERT INTO users (id, name, created_at) VALUES ('sam', 'Sam', 1)").run();
+  await addPasskey("sam-1", "sam");
+  await addPasskey("sam-2", "sam");
+  await addPasskey("pat-1");
+  const cookie = await signIn();
+  assert.equal((await post("/passkeys/rename", { id: "pat-1", label: "Work laptop" }, { cookie })).status, 200);
+  assert.equal((await post("/passkeys/rename", { id: "sam-1", label: "Mine" }, { cookie })).status, 404);
+  assert.equal((await post("/passkeys/remove", { id: "pat-1" }, { cookie })).status, 400);
+  await addPasskey("pat-2");
+  assert.equal((await post("/passkeys/remove", { id: "sam-1" }, { cookie })).status, 400);
+  assert.equal((await post("/passkeys/remove", { id: "pat-1" }, { cookie })).status, 200);
+  const { results } = await env.DB.prepare("SELECT id FROM passkeys ORDER BY id").all();
+  assert.deepEqual(results.map((row) => row.id), ["pat-2", "sam-1", "sam-2"]);
+});
+
+test("one device or all of them can be signed out", async () => {
+  const [first, second, third] = [await signIn(), cookieOf(await post("/recover", { code: codes[1] })), cookieOf(await post("/recover", { code: codes[2] }))];
+  const list = async (cookie) => (await (await worker.fetch(new Request(`${SITE}/api/account/security`, { headers: { cookie } }), env)).json()).sessions;
+  const sessions = await list(first);
+  assert.equal(sessions.length, 3);
+  assert.equal(sessions[0].current, true);
+  await post("/sessions/end", { id: (await list(second))[0].id }, { cookie: first });
+  assert.equal((await (await get(second)).json()).signedIn, false);
+  await post("/sign-out-everywhere", {}, { cookie: first });
+  for (const cookie of [first, third]) assert.equal((await (await get(cookie)).json()).signedIn, false);
+});
+
+test("new recovery codes cancel the old ones", async () => {
+  const cookie = await signIn();
+  const { recoveryCodes } = await (await post("/recovery-codes", {}, { cookie })).json();
+  assert.equal((await post("/recover", { code: codes[1] })).status, 400);
+  assert.equal((await post("/recover", { code: recoveryCodes[0] })).status, 200);
+});
+
+test("the data download has no secrets, and deleting the account leaves nothing", async () => {
+  await addPasskey("pat-1");
+  const cookie = await signIn();
+  const { secret } = await (await post("/authenticator/setup", {}, { cookie })).json();
+  const text = await (await worker.fetch(new Request(`${SITE}/api/account/data`, { headers: { cookie } }), env)).text();
+  assert.equal(JSON.parse(text).name, "Pat");
+  assert.equal(JSON.parse(text).passkeys.length, 1);
+  assert.ok(!text.includes(secret) && !text.includes("hash") && !text.includes("public_key"));
+  assert.equal((await post("/delete", {}, { cookie })).status, 200);
+  for (const table of ["users", "passkeys", "sessions", "recovery_codes", "authenticators"]) assert.equal((await env.DB.prepare(`SELECT COUNT(*) AS count FROM ${table}`).first()).count, 0, table);
 });

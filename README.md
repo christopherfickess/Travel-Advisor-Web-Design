@@ -7,8 +7,8 @@ a packing page. It is a design template, so the business is a placeholder.
 
 It is plain HTML, CSS and JavaScript component classes, plus a small
 Cloudflare Worker that emails the contact form and runs the demo customer
-accounts. One package, `@simplewebauthn/server`, runs in the Worker. The others
-in `package.json` are only for building, checking and deploying.
+accounts. Two packages run in the Worker: `@simplewebauthn/server` checks
+passkeys and `uqr` draws a QR code. The others in `package.json` are only for building, checking and deploying.
 
 ## Run it on your computer
 
@@ -214,6 +214,7 @@ as a custom tag that reads its content by path via `data-from`:
 | `<gta-portal>` | `ClientPortal` | the sample client page: days, bookings, checklist, messages. A demo, so nothing is saved or sent |
 | `<gta-portal-preview>` | `PortalPreview` | a few of its bookings, on the home page |
 | `<gta-account>` | `AccountPage` | sign up, sign in, recovery codes, and the signed-in account |
+| `<gta-security>` | `SecuritySettings` | passkeys, signed-in devices, authenticator app, recovery codes, data. Shares `AccountView` with `AccountPage` |
 
 `ContactForm` is a plain class (not a custom element) that wraps the
 static form; it sends it without leaving the page, offers call days from
@@ -240,7 +241,13 @@ Demo accounts only: people pick a name, and nothing else is asked for.
 - **Recovery codes.** Ten at sign-up, each works once, stored as hashes.
 - **Sessions.** A random token in an `HttpOnly` cookie, stored as a hash, for 30
   days. Changing how an account is signed in to needs a sign-in from the last
-  ten minutes.
+  ten minutes, or the page asks for the passkey again.
+- **Authenticator app, optional.** When it is on, signing in asks for a six-digit
+  code after the passkey: five tries, and no code works twice. A recovery code
+  skips it, because a lost phone usually takes the app with it. The app's secret
+  is stored readable, which checking a code needs.
+- **Your data.** The security settings can download it, and can delete the
+  account and everything in it.
 - **Cost.** The database is Cloudflare D1 on the free plan. Over the free daily
   limit, accounts stop until midnight UTC and nothing is charged. The rest of
   the site and the contact form keep working.

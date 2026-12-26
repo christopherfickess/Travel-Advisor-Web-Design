@@ -1,17 +1,12 @@
 // /api/account: the demo customer accounts. Reading is GET, everything else is POST.
-import { ApiError, json, now, readJson } from "./http.js";
-import { acceptNewPasskey, acceptPasskey, askForNewPasskey, askForPasskey, clearChallenge, newUserId } from "./passkeys.js";
+import { authenticatorIsOn, checkAuthenticator } from "./authenticator.js";
+import { ApiError, json, now, readJson, tidyText } from "./http.js";
+import { acceptNewPasskey, acceptPasskey, askForNewPasskey, askForPasskey, clearChallenge, countCodeTry, finishCode, newUserId, waitForCode } from "./passkeys.js";
 import { newRecoveryCodes, useRecoveryCode } from "./recovery.js";
+import * as settings from "./security.js";
 import { endSession, findSession, requireFreshSession, startSession } from "./sessions.js";
 
 const MAX_NAME = 40;
-
-function cleanName(value) {
-  const name = String(value ?? "").replace(/[\s\p{C}]+/gu, " ").trim();
-  if (!name) throw new ApiError(400, "Enter a name for the account.");
-  if (name.length > MAX_NAME) throw new ApiError(400, `Keep the name to ${MAX_NAME} characters.`);
-  return name;
-}
 
 async function overview(request, env) {
   const session = await findSession(request, env);
@@ -23,7 +18,7 @@ async function overview(request, env) {
 }
 
 async function signUpOptions(request, env, body) {
-  const { options, cookie } = await askForNewPasskey(request, env, "sign-up", { id: newUserId(), name: cleanName(body.name) });
+  const { options, cookie } = await askForNewPasskey(request, env, "sign-up", { id: newUserId(), name: tidyText(body.name, MAX_NAME, "a name for the account") });
   return json(options, { cookies: [cookie] });
 }
 
@@ -36,15 +31,24 @@ async function signUp(request, env, body) {
 }
 
 async function signInOptions(request, env) {
-  const { options, cookie } = await askForPasskey(request, env);
+  const { options, cookie } = await askForPasskey(request, env, "sign-in");
   return json(options, { cookies: [cookie] });
 }
 
 async function signIn(request, env, body) {
-  const userId = await acceptPasskey(request, env, body);
+  const userId = await acceptPasskey(request, env, body, "sign-in");
+  if (await authenticatorIsOn(env, userId)) return json({ needsCode: true }, { cookies: [await waitForCode(env, userId)] });
   return json({ ok: true }, { cookies: [await startSession(request, env, userId), clearChallenge()] });
 }
 
+async function signInCode(request, env, body) {
+  const userId = await countCodeTry(request, env);
+  await checkAuthenticator(env, userId, body.code);
+  await finishCode(request, env);
+  return json({ ok: true }, { cookies: [await startSession(request, env, userId), clearChallenge()] });
+}
+
+// Works without the authenticator app, because a lost phone usually takes that with it.
 async function recover(request, env, body) {
   const userId = await useRecoveryCode(env, body.code);
   return json({ ok: true }, { cookies: [await startSession(request, env, userId)] });
@@ -75,10 +79,24 @@ const ROUTES = {
   "POST /api/account/sign-up": signUp,
   "POST /api/account/sign-in/options": signInOptions,
   "POST /api/account/sign-in": signIn,
+  "POST /api/account/sign-in/code": signInCode,
   "POST /api/account/recover": recover,
   "POST /api/account/sign-out": signOut,
   "POST /api/account/passkeys/options": addPasskeyOptions,
   "POST /api/account/passkeys": addPasskey,
+  "GET /api/account/security": settings.security,
+  "GET /api/account/data": settings.downloadData,
+  "POST /api/account/verify/options": settings.verifyOptions,
+  "POST /api/account/verify": settings.verify,
+  "POST /api/account/passkeys/rename": settings.renamePasskey,
+  "POST /api/account/passkeys/remove": settings.removePasskey,
+  "POST /api/account/sessions/end": settings.endOneSession,
+  "POST /api/account/sign-out-everywhere": settings.signOutEverywhere,
+  "POST /api/account/recovery-codes": settings.replaceRecoveryCodes,
+  "POST /api/account/authenticator/setup": settings.setUpAuthenticator,
+  "POST /api/account/authenticator/turn-on": settings.turnOnAuthenticator,
+  "POST /api/account/authenticator/turn-off": settings.turnOffAuthenticator,
+  "POST /api/account/delete": settings.deleteAccount,
 };
 
 export async function handleAccount(request, env) {
@@ -94,7 +112,7 @@ export async function handleAccount(request, env) {
     if (!withinLimit) throw new ApiError(429, "Too many tries. Wait a minute and try again.");
     return await route(request, env, await readJson(request));
   } catch (error) {
-    if (error instanceof ApiError) return json({ error: error.message }, { status: error.status });
+    if (error instanceof ApiError) return json({ error: error.message, code: error.code }, { status: error.status });
     // Also what happens when the free plan's daily database limit is used up.
     console.error("Account request failed:", pathname, error.message);
     return json({ error: "Accounts aren't available right now. Try again later." }, { status: 503 });

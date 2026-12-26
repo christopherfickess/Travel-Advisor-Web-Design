@@ -3523,7 +3523,8 @@ main > .fees {
 /* ==========================================================
    v2.8 - customer accounts.
    ========================================================== */
-gta-account {
+gta-account,
+gta-security {
   display: block;
   min-height: 22rem;
 }
@@ -3620,13 +3621,13 @@ main > .account {
   width: 100%;
 }
 
-.account-recover {
+.account details {
   margin-top: 1.5rem;
   padding-top: 1rem;
   border-top: 1px solid var(--rule);
 }
 
-.account-recover summary {
+.account summary {
   color: var(--petrol);
   font-family: var(--display);
   font-size: var(--t-sm);
@@ -3634,7 +3635,7 @@ main > .account {
   cursor: pointer;
 }
 
-.account-recover form {
+.account details form {
   margin-top: 1rem;
 }
 
@@ -3716,6 +3717,96 @@ main > .account {
 
 @media (max-width: 860px) {
   .account-doors {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.account-back {
+  font-family: var(--display);
+  font-size: var(--t-sm) !important;
+}
+
+.security-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.security-data {
+  grid-column: 1 / -1;
+}
+
+.security-list {
+  margin: 0 0 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.security-list li {
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+.security-list details {
+  margin-top: 0.5rem;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.security-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.security-row .btn {
+  flex: none;
+}
+
+.security-what {
+  font-family: var(--display);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.security-when {
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
+}
+
+.btn-danger {
+  background: #9c2f22;
+}
+
+.btn-danger:hover {
+  background: #74211a;
+}
+
+.setup-steps {
+  display: grid;
+  gap: 1.5rem;
+  margin: 1rem 0 0;
+  padding-left: 1.4rem;
+}
+
+.setup-qr {
+  display: block;
+  width: 13rem;
+  margin: 1rem 0;
+  background: #fff;
+  shape-rendering: crispEdges;
+}
+
+.setup-key {
+  font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  font-size: var(--t-sm);
+}
+
+@media (max-width: 860px) {
+  .security-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }

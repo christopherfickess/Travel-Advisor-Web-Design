@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
+import { codeAt, stepAt } from "../../worker/account/authenticator.js";
 
 const PORT = 4522, BASE = `http://localhost:${PORT}`;
 const folder = mkdtempSync(join(tmpdir(), "accounts-"));
@@ -19,10 +20,12 @@ for (let i = 0; ; i++) { try { if ((await fetch(`${BASE}/api/account`)).ok) brea
 const ok = (message) => console.log("ok " + message);
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ["--no-sandbox"] });
 
+let addresses = 0;
 // A device of its own: separate cookies and a separate fingerprint reader.
 async function device() {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
   const page = await context.newPage();
+  page.setDefaultTimeout(10000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const cdp = await context.newCDPSession(page);
@@ -32,10 +35,13 @@ async function device() {
   });
   const fingerprint = (isUserVerified) => cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified });
   await page.goto(`${BASE}/account/`);
-  const heading = (text) => page.locator("gta-account h2", { hasText: text }).waitFor();
-  const status = (text) => page.locator(".account-status", { hasText: text }).waitFor();
+  const heading = (text) => page.locator(".account h2", { hasText: text }).waitFor();
+  const status = (text) => page.locator(".account-status", { hasText: text }).waitFor().catch(async () => { throw new Error(`Expected "${text}", but the page says "${await page.locator(".account-status").textContent()}"`); });
+  // Every request counts towards one visitor's limit of 30 a minute, and this run is faster than any person.
+  const newAddress = () => context.setExtraHTTPHeaders({ "cf-connecting-ip": `10.0.0.${++addresses}` });
+  await newAddress();
   const close = async () => { assert.deepEqual(errors, []); await context.close(); };
-  return { page, context, fingerprint, heading, status, close };
+  return { page, context, fingerprint, heading, status, newAddress, close };
 }
 
 try {
@@ -120,6 +126,75 @@ try {
     const again = await page.evaluate(async (body) => (await fetch("/api/account/sign-in", { method: "POST", body })).status, answer);
     assert.equal(again, 400);
     ok("a sign-in that was already used can't be replayed");
+  }
+  {
+    const { page, heading, status } = phone;
+    await phone.newAddress();
+    const step = stepAt(Date.now() / 1000);
+    await page.click("text=Security settings");
+    await heading("Passkeys");
+    assert.equal(await page.locator("[aria-labelledby=passkeys-title] li").count(), 2);
+    await page.click("[data-action=app]");
+    await heading("Set up your authenticator app");
+    const secret = (await page.textContent(".setup-key")).replaceAll(" ", "");
+    await page.fill("[name=code]", await codeAt(secret, step));
+    await page.click("[data-form=app-code] [type=submit]");
+    await status("app is on");
+    await page.click(".account-back a");
+    await page.click("[data-action=sign-out]");
+    await status("signed out");
+    await page.click("[data-action=sign-in]");
+    await heading("Enter your code");
+    await page.fill("[name=code]", "000 000");
+    await page.click("[data-form=code] [type=submit]");
+    await status("isn't right");
+    await page.fill("[name=code]", await codeAt(secret, step + 1));
+    await page.click("[data-form=code] [type=submit]");
+    await heading("Hello");
+    ok("an authenticator app can be turned on, and is then asked for after the passkey");
+  }
+  {
+    // A sign-in from a while ago: the passkey is asked for again, and the change goes through.
+    const { page, heading, status } = phone;
+    await phone.newAddress();
+    await page.click("text=Security settings");
+    await heading("Passkeys");
+    let refused = 0;
+    await page.route("**/api/account/authenticator/turn-off", (route) =>
+      refused++ ? route.continue() : route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "It has been a while", code: "verify" }) })
+    );
+    await page.click("[data-action=app]");
+    await status("app is off");
+    assert.equal(refused, 2);
+    await page.click("[data-action=codes]");
+    await heading("Save your recovery codes");
+    await page.check("[data-form=saved] input");
+    await page.click("[data-form=saved] button");
+    await heading("Passkeys");
+    await page.locator("summary", { hasText: "Rename or remove" }).first().click();
+    await page.fill("[data-form=rename-0] input", "My phone");
+    await page.click("[data-form=rename-0] [type=submit]");
+    await status("Name saved");
+    await page.locator("summary", { hasText: "Rename or remove" }).nth(1).click();
+    await page.click("[data-action=remove-1]");
+    await status("Passkey removed");
+    assert.match(await page.textContent("[aria-labelledby=passkeys-title]"), /My phone[\s\S]*only passkey/);
+    ok("the passkey is asked for again when needed; new codes, renaming and removing work");
+  }
+  {
+    const { page, heading, status } = phone;
+    const download = page.waitForEvent("download");
+    await page.click("[data-action=download-data]");
+    assert.equal((await download).suggestedFilename(), "gredin-account.json");
+    await page.click("summary:text('Delete this account')");
+    await page.check("[data-form=delete] input");
+    await page.click("[data-form=delete] button");
+    await status("is deleted");
+    await page.goto(`${BASE}/account/`);
+    await page.click("[data-action=sign-in]");
+    await status("doesn't know that passkey");
+    await heading("Sign in");
+    ok("the data downloads, and a deleted account can't be signed in to");
   }
   await phone.close();
 } finally { await browser.close(); server.kill(); }

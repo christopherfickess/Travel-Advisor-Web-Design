@@ -2,7 +2,7 @@
 // database holds its hash.
 import { ApiError, clearCookie, makeCookie, now, randomToken, readCookie, sha256 } from "./http.js";
 
-const COOKIE = "__Host-session";
+export const SESSION_COOKIE = "__Host-session";
 const LIFETIME = 30 * 24 * 3600;
 // How often "last seen" is written. Every write counts towards the free plan's daily limit.
 const SEEN_EVERY = 3600;
@@ -23,16 +23,16 @@ export async function startSession(request, env, userId) {
   const token = randomToken();
   const time = now();
   await env.DB.batch([
-    env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ? OR token_hash = ?").bind(time, await sha256(readCookie(request, COOKIE))),
+    env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ? OR token_hash = ?").bind(time, await sha256(readCookie(request, SESSION_COOKIE))),
     env.DB.prepare("INSERT INTO sessions (token_hash, user_id, device, created_at, last_seen_at, verified_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
       .bind(await sha256(token), userId, deviceName(request), time, time, time, time + LIFETIME),
   ]);
-  return makeCookie(COOKIE, token, LIFETIME);
+  return makeCookie(SESSION_COOKIE, token, LIFETIME);
 }
 
 // The signed-in session with its user's name, or null.
 export async function findSession(request, env) {
-  const token = readCookie(request, COOKIE);
+  const token = readCookie(request, SESSION_COOKIE);
   if (!token) return null;
   const time = now();
   const session = await env.DB.prepare("SELECT sessions.*, users.name AS user_name, users.created_at AS user_created_at FROM sessions JOIN users ON users.id = sessions.user_id WHERE token_hash = ? AND expires_at > ?")
@@ -53,12 +53,16 @@ export async function requireSession(request, env) {
 // For changes that would let someone at an unlocked computer take over the account.
 export async function requireFreshSession(request, env) {
   const session = await requireSession(request, env);
-  if (now() - session.verified_at > FRESH_FOR) throw new ApiError(403, "It has been a while since you signed in. Sign out, sign in again, and then make this change.");
+  if (now() - session.verified_at > FRESH_FOR) throw new ApiError(403, "It has been a while since you signed in. Use your passkey again to make this change.", "verify");
   return session;
+}
+
+export async function markVerified(env, session) {
+  await env.DB.prepare("UPDATE sessions SET verified_at = ? WHERE token_hash = ?").bind(now(), session.token_hash).run();
 }
 
 // Returns the cookie that signs this browser out.
 export async function endSession(request, env) {
-  await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await sha256(readCookie(request, COOKIE))).run();
-  return clearCookie(COOKIE);
+  await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await sha256(readCookie(request, SESSION_COOKIE))).run();
+  return clearCookie(SESSION_COOKIE);
 }

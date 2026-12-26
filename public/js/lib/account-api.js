@@ -1,3 +1,5 @@
+import { usePasskey } from "./passkeys.js";
+
 // Calls to /api/account. Failures are thrown with a message that can be shown as it is.
 const UNAVAILABLE = "Accounts aren't available right now. Try again later.";
 
@@ -14,6 +16,18 @@ export async function callAccount(path = "", body) {
   } catch {
     throw new Error(UNAVAILABLE);
   }
-  if (!response.ok) throw new Error(answer.error || UNAVAILABLE);
+  if (!response.ok) throw Object.assign(new Error(answer.error || UNAVAILABLE), { code: answer.code });
   return answer;
+}
+
+// For changes that need a recent sign-in: asks for the passkey again if it has
+// been a while, and then carries on with what was asked.
+export async function callAccountVerified(path, body) {
+  try {
+    return await callAccount(path, body);
+  } catch (error) {
+    if (error.code !== "verify") throw error;
+    await callAccount("/verify", await usePasskey(await callAccount("/verify/options", {})));
+    return callAccount(path, body);
+  }
 }

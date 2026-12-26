@@ -1,72 +1,20 @@
-import { Component, html, link } from "../core.js";
-import { callAccount } from "../lib/account-api.js";
+import { html, link } from "../core.js";
+import { callAccount, callAccountVerified } from "../lib/account-api.js";
 import { createPasskey, passkeysWork, usePasskey } from "../lib/passkeys.js";
+import { AccountView } from "./account-view.js";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 // <gta-account>
 // Signing up, signing in, and the account itself. Which of those shows depends
 // on what the server says, so nothing here is private until it answers.
-export class AccountPage extends Component {
+export class AccountPage extends AccountView {
   static tag = "gta-account";
-
-  render() {
-    return html`
-      <div class="account-view" data-view><p class="account-loading">Loading&hellip;</p></div>
-      <p class="account-status" role="status"></p>
-    `;
-  }
-
-  afterRender() {
-    this.view = this.querySelector("[data-view]");
-    this.status = this.querySelector(".account-status");
-    this.load().catch((error) => {
-      this.view.innerHTML = "";
-      this.say(error.message);
-    });
-  }
 
   async load() {
     const account = await callAccount();
     if (account.signedIn) this.showAccount(account);
     else this.showSignIn();
-  }
-
-  say(message) {
-    this.status.textContent = message;
-  }
-
-  // Swaps the view. Moving focus to its heading tells screen reader users that it changed.
-  show(view, { focus = true } = {}) {
-    this.view.innerHTML = String(view);
-    this.say("");
-    if (focus) this.view.querySelector("h2")?.focus();
-  }
-
-  // Runs one step at a time: the button waits, and a failure is shown in words.
-  async run(button, work) {
-    button.disabled = true;
-    this.say("");
-    try {
-      await work();
-    } catch (error) {
-      this.say(error.message);
-    } finally {
-      button.disabled = false;
-    }
-  }
-
-  onClick(action, work) {
-    const button = this.view.querySelector(`[data-action="${action}"]`);
-    button?.addEventListener("click", () => this.run(button, work));
-  }
-
-  onSubmit(name, work) {
-    const form = this.view.querySelector(`form[data-form="${name}"]`);
-    form.addEventListener("submit", (event) => {
-      event.preventDefault();
-      this.run(form.querySelector("button"), () => work(form.elements));
-    });
   }
 
   showSignIn({ focus = false } = {}) {
@@ -99,8 +47,9 @@ export class AccountPage extends Component {
     );
     if (!passkeysWork()) this.say("This browser can't use passkeys. Try a current version of Chrome, Safari, Edge or Firefox.");
     this.onClick("sign-in", async () => {
-      await callAccount("/sign-in", await usePasskey(await callAccount("/sign-in/options", {})));
-      await this.load();
+      const { needsCode } = await callAccount("/sign-in", await usePasskey(await callAccount("/sign-in/options", {})));
+      if (needsCode) this.showCodeStep();
+      else await this.load();
     });
     this.onSubmit("recover", async ({ code }) => {
       await callAccount("/recover", { code: code.value });
@@ -109,44 +58,37 @@ export class AccountPage extends Component {
     });
     this.onSubmit("sign-up", async ({ name }) => {
       const { recoveryCodes } = await callAccount("/sign-up", await createPasskey(await callAccount("/sign-up/options", { name: name.value })));
-      this.showRecoveryCodes(recoveryCodes);
+      this.showRecoveryCodes(recoveryCodes, { done: "Go to my account" });
     });
   }
 
-  // The only time the codes are shown: the server keeps no readable copy.
-  showRecoveryCodes(codes) {
+  // Only for accounts with an authenticator app turned on.
+  showCodeStep() {
     this.show(html`
-      <section class="portal-panel account-codes" aria-labelledby="codes-title">
-        <h2 id="codes-title" tabindex="-1">Save your recovery codes</h2>
-        <p>If you lose this device, one of these codes signs you in. Each works once. They won't be shown again, so keep them somewhere safe that isn't only on this device.</p>
-        <ol class="code-list">${codes.map((code) => html`<li><code>${code}</code></li>`)}</ol>
-        <div class="account-actions">
-          <button class="btn btn-small btn-ghost" type="button" data-action="copy">Copy</button>
-          <button class="btn btn-small btn-ghost" type="button" data-action="download">Download</button>
-        </div>
-        <form data-form="saved">
-          <label class="account-check"><input type="checkbox" required /><span>I have saved these codes</span></label>
-          <button class="btn" type="submit">Go to my account</button>
+      <section class="portal-panel" aria-labelledby="code-title">
+        <h2 id="code-title" tabindex="-1">Enter your code</h2>
+        <p>Open your authenticator app and type the six digits it shows for this site.</p>
+        <form data-form="code">
+          <label class="field"><span>Six-digit code</span><input name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" /></label>
+          <div class="account-actions">
+            <button class="btn" type="submit">Sign in</button>
+            <button class="btn btn-ghost" type="button" data-action="back">Start again</button>
+          </div>
         </form>
       </section>
+      <p class="account-next">Lost your phone? Start again and use a recovery code.</p>
     `);
-    const text = `Recovery codes for ${window.location.host}\nEach code works once.\n\n${codes.join("\n")}\n`;
-    this.onClick("copy", async () => {
+    this.onSubmit("code", async ({ code }) => {
       try {
-        await navigator.clipboard.writeText(text);
-      } catch {
-        throw new Error("The codes couldn't be copied. Download them or write them down.");
+        await callAccount("/sign-in/code", { code: code.value });
+      } catch (error) {
+        code.value = "";
+        if (error.code === "restart") this.showSignIn();
+        throw error;
       }
-      this.say("Copied.");
+      await this.load();
     });
-    this.onClick("download", async () => {
-      const file = document.createElement("a");
-      file.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-      file.download = "gredin-recovery-codes.txt";
-      file.click();
-      setTimeout(() => URL.revokeObjectURL(file.href), 1000);
-    });
-    this.onSubmit("saved", () => this.load());
+    this.onClick("back", async () => this.showSignIn({ focus: true }));
   }
 
   showAccount(account) {
@@ -161,13 +103,14 @@ export class AccountPage extends Component {
         </dl>
         <div class="account-actions">
           <button class="btn btn-small" type="button" data-action="add-passkey">Add a passkey on this device</button>
+          <a class="btn btn-small btn-ghost" href="${link("account/security/")}">Security settings</a>
           <button class="btn btn-small btn-ghost" type="button" data-action="sign-out">Sign out</button>
         </div>
       </section>
       <p class="account-next">Planning something? <a href="${link("#contact")}">Book a free planning call</a> or <a href="${link("destinations/")}">read the guides</a>.</p>
     `);
     this.onClick("add-passkey", async () => {
-      await callAccount("/passkeys", await createPasskey(await callAccount("/passkeys/options", {})));
+      await callAccount("/passkeys", await createPasskey(await callAccountVerified("/passkeys/options", {})));
       await this.load();
       this.say(`Passkey added. You now have ${plural(account.passkeys + 1, "passkey")}.`);
     });
