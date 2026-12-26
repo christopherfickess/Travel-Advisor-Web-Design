@@ -3,6 +3,7 @@
 const EMAIL_PATTERN = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 const EMPTY = {
   username: "Enter your username.",
+  login: "Enter your username or email address.",
   email: "Enter your email address.",
   password: "Enter your password.",
   code: "Enter the code.",
@@ -13,9 +14,8 @@ const isNew = (input) => input.autocomplete === "new-password";
 // Each returns a message, or nothing when the value is fine.
 const CHECKS = {
   username(value, { form }) {
-    const signingUp = form.dataset.form === "sign-up";
-    if (value.includes("@")) return signingUp ? "A username can't have an @ in it. Your email address goes in the next field." : "Sign in with your username, not your email address.";
-    if (!signingUp) return;
+    if (form.dataset.form !== "sign-up") return;
+    if (value.includes("@")) return "A username can't have an @ in it. Your email address goes in the next field.";
     if (value.length < 3) return "Use at least 3 characters.";
     if (/\s/.test(value)) return "A username can't have spaces. Try a dot, dash or underscore instead.";
     if (/[^a-z0-9._-]/i.test(value)) return "Use only letters without accents, numbers, dots, dashes and underscores.";

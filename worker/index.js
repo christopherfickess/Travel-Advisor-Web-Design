@@ -7,10 +7,10 @@ import { handleContact } from "./contact.js";
 export { PasswordHasher } from "./account/hasher.js";
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
     if (pathname === "/api/contact") return handleContact(request, env);
-    if (pathname === "/api/account" || pathname.startsWith("/api/account/")) return handleAccount(request, env);
+    if (pathname === "/api/account" || pathname.startsWith("/api/account/")) return handleAccount(request, env, ctx);
     return new Response("Not found", { status: 404 });
   },
 };

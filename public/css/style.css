@@ -4113,3 +4113,12 @@ gta-save-trip {
 .show-password[aria-pressed="false"] .eye-slash {
   display: none;
 }
+
+.pin-input {
+  max-width: 11rem;
+  letter-spacing: 0.25em;
+}
+
+.account-form h2 + p {
+  overflow-wrap: anywhere;
+}

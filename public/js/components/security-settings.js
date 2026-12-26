@@ -9,7 +9,7 @@ const day = (seconds) => new Date(seconds * 1000).toLocaleDateString("en-US", { 
 
 // <gta-security>
 // The security settings of the signed-in account: passkeys, signed-in devices,
-// authenticator app, recovery codes, and the visitor's own data.
+// authenticator app, backup codes, and the visitor's own data.
 export class SecuritySettings extends AccountView {
   static tag = "gta-security";
 
@@ -114,7 +114,7 @@ export class SecuritySettings extends AccountView {
           </section>
 
           <section class="portal-panel" aria-labelledby="recovery-title">
-            <h2 id="recovery-title">Recovery codes</h2>
+            <h2 id="recovery-title">Backup codes</h2>
             <p>${recoveryCodesLeft} of 10 left. Each one signs you in once without a password, passkey or app, so keep them private. Making new codes cancels the old ones.</p>
             <button class="btn btn-small" type="button" data-action="codes">Make new codes</button>
           </section>
@@ -212,7 +212,7 @@ export class SecuritySettings extends AccountView {
     `);
     this.onSubmit("app-code", async ({ code }) => {
       await callAccountVerified("/authenticator/turn-on", { code: code.value });
-      await this.reload("The authenticator app is on. If you lose it, a recovery code still signs you in.");
+      await this.reload("The authenticator app is on. If you lose it, a backup code still signs you in.");
     });
     this.onClick("cancel", () => this.load());
   }

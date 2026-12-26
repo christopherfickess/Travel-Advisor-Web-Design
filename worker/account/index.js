@@ -1,14 +1,15 @@
 // /api/account: the demo customer accounts. Reading is GET, everything else is POST.
 import { authenticatorIsOn, checkAuthenticator } from "./authenticator.js";
-import { ApiError, json, readJson } from "./http.js";
+import { emailIsOn, findResetLink, later, sendAlert, sendPin, sendReset } from "./emails.js";
+import { ApiError, FieldError, json, readJson } from "./http.js";
 import { acceptNewPasskey, acceptPasskey, askForNewPasskey, askForPasskey, clearChallenge, countCodeTry, finishCode, newUserId, waitForCode } from "./passkeys.js";
-import { acceptPassword, checkUsername, createUser, newPassword, refuseTakenUsername } from "./passwords.js";
+import { acceptPassword, checkUsername, createUser, findUser, newPassword, refuseTakenUsername, replacePassword } from "./passwords.js";
 import { removePhoto, savePhoto, showPhoto } from "./photo.js";
-import { checkProfile, newProfile, readProfile, saveProfile } from "./profile.js";
+import { checkProfile, confirmEmail, newProfile, readProfile, resendPin, saveProfile } from "./profile.js";
 import { newRecoveryCodes, useRecoveryCode } from "./recovery.js";
 import * as settings from "./security.js";
 import * as trips from "./trips.js";
-import { endSession, findSession, requireFreshSession, startSession } from "./sessions.js";
+import { endSession, findSession, recogniseDevice, requireFreshSession, startSession } from "./sessions.js";
 
 async function overview(request, env) {
   const session = await findSession(request, env);
@@ -16,7 +17,7 @@ async function overview(request, env) {
   const counts = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM passkeys WHERE user_id = ?1) AS passkeys, (SELECT COUNT(*) FROM recovery_codes WHERE user_id = ?1 AND used_at IS NULL) AS codes, (SELECT version FROM photos WHERE user_id = ?1) AS photo, EXISTS (SELECT 1 FROM passwords WHERE user_id = ?1) AS password")
     .bind(session.user_id)
     .first();
-  return json({ signedIn: true, name: session.user_name, createdAt: session.user_created_at, photo: counts.photo, hasPassword: Boolean(counts.password), passkeys: counts.passkeys, recoveryCodesLeft: counts.codes, profile: await readProfile(env, session.user_id), ...(await trips.listTrips(env, session.user_id)) });
+  return json({ signedIn: true, emailOn: emailIsOn(env), name: session.user_name, createdAt: session.user_created_at, photo: counts.photo, hasPassword: Boolean(counts.password), passkeys: counts.passkeys, recoveryCodesLeft: counts.codes, profile: await readProfile(env, session.user_id), ...(await trips.listTrips(env, session.user_id)) });
 }
 
 async function signUpOptions(request, env, body) {
@@ -27,23 +28,36 @@ async function signUpOptions(request, env, body) {
   return json(options, { cookies: [cookie] });
 }
 
+// Signs a new account in. Returns the cookies.
+async function welcome(request, env, ctx, user, email) {
+  if (emailIsOn(env)) later(ctx, sendPin(request, env, user, email));
+  return [await startSession(request, env, user.id), (await recogniseDevice(request, env, user.id)).cookie];
+}
+
+// Signs in to an account that was there already, and tells its owner if this browser is new. Returns the cookies.
+async function enter(request, env, ctx, userId) {
+  const device = await recogniseDevice(request, env, userId);
+  if (!device.known) later(ctx, sendAlert(request, env, userId, "Your account was signed in to on a new device."));
+  return [await startSession(request, env, userId), device.cookie];
+}
+
 // The account is only created once its passkey works, so nothing is left behind by a sign-up that was given up.
-async function signUp(request, env, body) {
+async function signUp(request, env, body, ctx) {
   const profile = checkProfile(body);
   const { user, insert } = await acceptNewPasskey(request, env, "sign-up", body.passkey);
   const { codes, inserts } = await newRecoveryCodes(env, user.id);
   await createUser(env, user, [insert, newProfile(env, user.id, profile), ...inserts]);
-  return json({ recoveryCodes: codes }, { cookies: [await startSession(request, env, user.id), clearChallenge()] });
+  return json({ recoveryCodes: codes, pinSent: emailIsOn(env) }, { cookies: [...(await welcome(request, env, ctx, user, profile.email)), clearChallenge()] });
 }
 
-async function signUpWithPassword(request, env, body) {
+async function signUpWithPassword(request, env, body, ctx) {
   const user = { id: newUserId(), name: checkUsername(body.username) };
   const profile = checkProfile(body);
   await refuseTakenUsername(env, user.name);
   const savePassword = await newPassword(env, user, body.password);
   const { codes, inserts } = await newRecoveryCodes(env, user.id);
   await createUser(env, user, [savePassword, newProfile(env, user.id, profile), ...inserts]);
-  return json({ recoveryCodes: codes }, { cookies: [await startSession(request, env, user.id)] });
+  return json({ recoveryCodes: codes, pinSent: emailIsOn(env) }, { cookies: await welcome(request, env, ctx, user, profile.email) });
 }
 
 async function signInOptions(request, env) {
@@ -51,31 +65,52 @@ async function signInOptions(request, env) {
   return json(options, { cookies: [cookie] });
 }
 
-async function signIn(request, env, body) {
-  return finishSignIn(request, env, await acceptPasskey(request, env, body, "sign-in"));
+async function signIn(request, env, body, ctx) {
+  return finishSignIn(request, env, ctx, await acceptPasskey(request, env, body, "sign-in"));
 }
 
-async function signInWithPassword(request, env, body) {
-  return finishSignIn(request, env, await acceptPassword(env, body.username, body.password));
+async function signInWithPassword(request, env, body, ctx) {
+  return finishSignIn(request, env, ctx, await acceptPassword(env, body.username, body.password));
 }
 
 // The passkey or password was right. An authenticator app, if there is one, still has to agree.
-async function finishSignIn(request, env, userId) {
+async function finishSignIn(request, env, ctx, userId) {
   if (await authenticatorIsOn(env, userId)) return json({ needsCode: true }, { cookies: [await waitForCode(env, userId)] });
-  return json({ ok: true }, { cookies: [await startSession(request, env, userId), clearChallenge()] });
+  return json({ ok: true }, { cookies: [...(await enter(request, env, ctx, userId)), clearChallenge()] });
 }
 
-async function signInCode(request, env, body) {
+async function signInCode(request, env, body, ctx) {
   const userId = await countCodeTry(request, env);
   await checkAuthenticator(env, userId, body.code);
   await finishCode(request, env);
-  return json({ ok: true }, { cookies: [await startSession(request, env, userId), clearChallenge()] });
+  return json({ ok: true }, { cookies: [...(await enter(request, env, ctx, userId)), clearChallenge()] });
 }
 
 // Works without the authenticator app, because a lost phone usually takes that with it.
-async function recover(request, env, body) {
+async function recover(request, env, body, ctx) {
   const userId = await useRecoveryCode(env, body.code);
-  return json({ ok: true }, { cookies: [await startSession(request, env, userId)] });
+  return json({ ok: true }, { cookies: await enter(request, env, ctx, userId) });
+}
+
+// Always gives the same answer at the same speed, so it can't be used to find out who has an account.
+async function forgotPassword(request, env, body, ctx) {
+  const login = String(body.login ?? "").trim().slice(0, 254);
+  if (!login) throw new FieldError("login", "Enter your username or email address.");
+  if (!emailIsOn(env)) throw new ApiError(503, "This site can't send emails yet. Use a backup code instead.");
+  later(ctx, findUser(env, login).then((user) => user?.email && sendReset(request, env, user)));
+  return json({ ok: true });
+}
+
+// The link proves who it is, but an authenticator app, if there is one, still has to agree.
+async function resetPassword(request, env, body, ctx) {
+  const link = await findResetLink(env, body.token);
+  const user = { id: link.user_id, name: link.user_name };
+  const savePassword = await newPassword(env, user, body.password);
+  const { meta } = await env.DB.prepare("DELETE FROM reset_links WHERE token_hash = ?").bind(link.token_hash).run();
+  if (!meta.changes) throw new ApiError(400, "That link was used already. Ask for a new one.");
+  await replacePassword(env, user, savePassword);
+  later(ctx, sendAlert(request, env, user.id, "Your password was changed."));
+  return finishSignIn(request, env, ctx, user.id);
 }
 
 async function signOut(request, env) {
@@ -88,12 +123,13 @@ async function addPasskeyOptions(request, env) {
   return json(options, { cookies: [cookie] });
 }
 
-async function addPasskey(request, env, body) {
+async function addPasskey(request, env, body, ctx) {
   const session = await requireFreshSession(request, env);
   const { user, insert } = await acceptNewPasskey(request, env, "add", body);
   // The browser may have signed in to another account since it asked.
   if (user.id !== session.user_id) throw new ApiError(400, "That passkey was for another account. Try again.");
   await insert.run();
+  later(ctx, sendAlert(request, env, user.id, "A passkey was added to your account."));
   return json({ ok: true }, { cookies: [clearChallenge()] });
 }
 
@@ -115,6 +151,10 @@ const ROUTES = {
   "POST /api/account/verify/options": settings.verifyOptions,
   "POST /api/account/verify": settings.verify,
   "POST /api/account/verify/password": settings.verifyPassword,
+  "POST /api/account/password/forgot": forgotPassword,
+  "POST /api/account/password/reset": resetPassword,
+  "POST /api/account/email/send": resendPin,
+  "POST /api/account/email/confirm": confirmEmail,
   "POST /api/account/password": settings.setPassword,
   "POST /api/account/password/remove": settings.removePassword,
   "POST /api/account/profile": saveProfile,
@@ -138,7 +178,7 @@ const ROUTES = {
 // These read the request themselves, because it isn't JSON.
 const UPLOADS = { "POST /api/account/photo": savePhoto };
 
-export async function handleAccount(request, env) {
+export async function handleAccount(request, env, ctx) {
   const { origin, pathname } = new URL(request.url);
   try {
     const name = `${request.method} ${pathname}`;
@@ -151,7 +191,7 @@ export async function handleAccount(request, env) {
     if (request.headers.get("origin") !== origin) throw new ApiError(403, "Not allowed.");
     const { success: withinLimit } = await env.ACCOUNT_RATE_LIMIT.limit({ key: request.headers.get("cf-connecting-ip") || "unknown" });
     if (!withinLimit) throw new ApiError(429, "Too many tries. Wait a minute and try again.");
-    return await (upload ? upload(request, env) : route(request, env, await readJson(request)));
+    return await (upload ? upload(request, env) : route(request, env, await readJson(request), ctx));
   } catch (error) {
     if (error instanceof ApiError) return json({ error: error.message, code: error.code, field: error.field }, { status: error.status });
     // Also what happens when the free plan's daily database limit is used up.

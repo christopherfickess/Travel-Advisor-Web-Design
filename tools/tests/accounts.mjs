@@ -2,6 +2,7 @@
 // against the real Worker and a throwaway local database. Nothing leaves this machine.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
+import { createServer } from "node:http";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,7 +14,18 @@ const folder = mkdtempSync(join(tmpdir(), "accounts-"));
 const wrangler = "node_modules/wrangler/bin/wrangler.js";
 const migrated = spawnSync(process.execPath, [wrangler, "d1", "migrations", "apply", "DB", "--local", "--persist-to", folder], { encoding: "utf8" });
 assert.equal(migrated.status, 0, migrated.stderr);
-const server = spawn(process.execPath, [wrangler, "dev", "--port", String(PORT), "--host", `localhost:${PORT}`, "--upstream-protocol", "http", "--persist-to", folder, "--var", "CONTACT_TO:owner@example.com", "--show-interactive-dev-session=false"], { stdio: "ignore" });
+// Stands in for Resend and keeps the emails.
+const emails = [];
+const resend = createServer((request, response) => {
+  let body = "";
+  request.on("data", (part) => (body += part)).on("end", () => { emails.push(JSON.parse(body)); response.setHeader("content-type", "application/json"); response.end('{"id":"1"}'); });
+}).listen(4523);
+async function emailAbout(subject) {
+  for (let i = 0; i < 50; i++) { const at = emails.findIndex((email) => email.subject.includes(subject)); if (at >= 0) return emails.splice(at, 1)[0]; await new Promise((r) => setTimeout(r, 100)); }
+  throw new Error(`No email about "${subject}" came`);
+}
+const linkIn = (email) => email.text.match(/http\S+/)[0];
+const server = spawn(process.execPath, [wrangler, "dev", "--port", String(PORT), "--host", `localhost:${PORT}`, "--upstream-protocol", "http", "--persist-to", folder, "--var", "CONTACT_TO:owner@example.com", "--var", "RESEND_API_KEY:test", "--var", "RESEND_URL:http://localhost:4523/", "--show-interactive-dev-session=false"], { stdio: "ignore" });
 process.on("exit", () => { server.kill(); rmSync(folder, { recursive: true, force: true }); });
 for (let i = 0; ; i++) { try { if ((await fetch(`${BASE}/api/account`)).ok) break; } catch {} if (i > 120) throw new Error("wrangler dev did not start"); await new Promise((r) => setTimeout(r, 500)); }
 
@@ -111,20 +123,23 @@ try {
     }
     await page.fill("[name=airport]", "DEN");
     await page.click("[data-form=sign-up] [type=submit]");
-    await heading("Save your recovery codes");
+    await heading("Save your backup codes");
     codes = await page.locator(".code-list code").allTextContents();
     assert.equal(codes.length, 10);
     const download = page.waitForEvent("download");
     await page.click("[data-action=download]");
-    assert.equal((await download).suggestedFilename(), "gredin-recovery-codes.txt");
+    assert.equal((await download).suggestedFilename(), "gredin-backup-codes.txt");
     await page.click("[data-form=saved] button");
-    await heading("Save your recovery codes"); // still here: the box isn't ticked
+    await heading("Save your backup codes"); // still here: the box isn't ticked
     await page.check("[data-form=saved] input");
     await page.click("[data-form=saved] button");
+    // The last step: the PIN from the email, or later.
+    await heading("Confirm your email");
+    await page.click("[data-action=later]");
     await heading("Hello, Pat");
     const cookies = await phone.context.cookies();
-    assert.deepEqual(cookies.map((cookie) => [cookie.name, cookie.httpOnly, cookie.secure]), [["__Host-session", true, true]], "only the session cookie is left, out of reach of scripts");
-    ok("sign up with a password, save the recovery codes, and land in the account");
+    assert.deepEqual(cookies.map((cookie) => [cookie.name, cookie.httpOnly, cookie.secure]), [["__Host-session", true, true], ["__Host-device", true, true]], "only these cookies are left, out of reach of scripts");
+    ok("sign up with a password, save the backup codes, and land in the account");
   }
   {
     const { page, heading, status } = phone;
@@ -133,9 +148,10 @@ try {
     await heading("Welcome");
     await page.click(".account-start a[href='#sign-in']");
     await page.fill("[name=username]", "pat@example.com");
-    await page.fill("[name=password]", "not my password");
+    await page.fill("[name=password]", PASSWORD);
     await page.click("[data-form=sign-in] [type=submit]");
-    await status("username, not your email");
+    await status("once it is confirmed");
+    await page.fill("[name=password]", "not my password");
     await page.fill("[name=username]", "pat");
     await page.click("[data-form=sign-in] [type=submit]");
     await status("don't match");
@@ -145,9 +161,52 @@ try {
     ok("signing out and back in with the password works, and a wrong one doesn't");
   }
   {
+    // Confirm the address with the PIN, forget the password, and reset it from another device.
+    const { page, heading, status, newAddress } = phone;
+    await newAddress();
+    await heading("Confirm your email");
+    await emailAbout("is your PIN");
+    await page.click("[data-action=send-pin]");
+    await status("new PIN is on its way");
+    const pin = (await emailAbout("is your PIN")).subject.slice(0, 6);
+    await page.fill("[name=code]", "12345");
+    await page.click("[data-form=email-pin] [type=submit]");
+    await status("PIN is six digits");
+    await page.fill("[name=code]", pin === "000000" ? "000001" : "000000");
+    await page.click("[data-form=email-pin] [type=submit]");
+    await status("PIN isn't right");
+    await page.fill("[name=code]", pin);
+    await page.click("[data-form=email-pin] [type=submit]");
+    await status("address is confirmed");
+    assert.equal(await page.locator("[data-form=email-pin]").count(), 0);
+    const tablet = await device();
+    await tablet.page.click(".account-start a[href='#sign-in']");
+    await tablet.page.click("summary");
+    await tablet.page.fill("[name=login]", "pat@example.com");
+    await tablet.page.click("[data-form=forgot] [type=submit]");
+    await tablet.status("reset link is on its way");
+    // Opened in a tab that already has the page, so only the part after # changes.
+    await tablet.page.goto(linkIn(await emailAbout("Reset your password")));
+    await tablet.heading("Choose a new password");
+    await tablet.page.fill("[name=password]", PASSWORD);
+    await tablet.page.fill("[name=passwordAgain]", PASSWORD);
+    await tablet.page.click("[data-form=reset] [type=submit]");
+    await tablet.status("new password is saved");
+    await emailAbout("password was changed");
+    await emailAbout("new device");
+    await tablet.close();
+    await page.reload();
+    await page.click(".account-start a[href='#sign-in']");
+    await page.fill("[name=username]", "pat@example.com");
+    await page.fill("[name=password]", PASSWORD);
+    await page.click("[data-form=sign-in] [type=submit]");
+    await heading("Hello, Pat");
+    ok("an emailed PIN confirms the address, a link resets the password, and changes send an alert");
+  }
+  {
     const { page, status } = phone;
     const details = page.locator(".account-details");
-    assert.match(await details.textContent(), /pat@example\.com[\s\S]*Not added[\s\S]*DEN/);
+    assert.match(await details.textContent(), /pat@example\.com \(confirmed\)[\s\S]*Not added[\s\S]*DEN/);
     await page.click("summary:text('Edit details')");
     await page.fill("[name=phone]", "+1 (555) 010-0199");
     await page.fill("[name=city]", "<b>Denver</b>");
@@ -203,8 +262,13 @@ try {
     assert.match(await page.textContent("#sign-up-username-error"), /taken/, "the server's answer is under its field");
     await page.fill("[name=username]", "Sam");
     await page.click("[data-action=passkey]");
-    await heading("Save your recovery codes");
-    await page.goto(`${BASE}/account/`);
+    await heading("Save your backup codes");
+    await page.check("[data-form=saved] input");
+    await page.click("[data-form=saved] button");
+    await heading("Confirm your email");
+    await page.fill("[name=code]", (await emailAbout("is your PIN")).subject.slice(0, 6));
+    await page.click("[data-form=email-pin] [type=submit]");
+    await status("address is confirmed");
     await page.click("[data-action=sign-out]");
     await status("signed out");
     await page.click(".account-start a[href='#sign-in']");
@@ -223,7 +287,7 @@ try {
     await laptop.close();
     await phone.page.reload();
     await phone.heading("Welcome");
-    ok("sign up with only a passkey works, and a recovery code resets a forgotten password and signs out other devices");
+    ok("sign up with only a passkey works, and a backup code resets a forgotten password and signs out other devices");
   }
   {
     // The same signed answer sent twice: the second one must fail.
@@ -290,7 +354,7 @@ try {
     await status("app is off");
     assert.equal(refused, 2);
     await page.click("[data-action=codes]");
-    await heading("Save your recovery codes");
+    await heading("Save your backup codes");
     await page.check("[data-form=saved] input");
     await page.click("[data-form=saved] button");
     await heading("Passkeys");
@@ -370,6 +434,6 @@ try {
     ok("the data downloads, and a deleted account can't be signed in to");
   }
   await phone.close();
-} finally { await browser.close(); server.kill(); }
+} finally { await browser.close(); server.kill(); resend.close(); }
 console.log("account checks passed");
 process.exit(0);

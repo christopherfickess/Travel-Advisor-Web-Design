@@ -32,7 +32,7 @@ after(async () => {
   rmSync(folder, { recursive: true });
 });
 
-// Every test starts with one account, "Pat", that has recovery codes.
+// Every test starts with one account, "Pat", that has backup codes.
 beforeEach(async () => {
   const hasher = new PasswordHasher();
   env = { DB: platform.env.DB, PASSWORD_HASHER: { idFromName: (name) => name, get: () => ({ fetch: (url, options) => hasher.fetch(new Request(url, options)) }) }, ACCOUNT_RATE_LIMIT: { limit: async () => ({ success: true }) } };
@@ -43,13 +43,18 @@ beforeEach(async () => {
   codes = made.codes;
 });
 
+// Collects what the Worker carries on with after its answer.
+let background = [];
+const ctx = { waitUntil: (work) => background.push(work) };
+const settle = () => Promise.all(background.splice(0));
+
 const get = (cookie = "") => worker.fetch(new Request(`${SITE}/api/account`, { headers: { cookie } }), env);
 const post = (path, body = {}, { cookie = "", origin = SITE } = {}) =>
-  worker.fetch(new Request(`${SITE}/api/account${path}`, { method: "POST", headers: { origin, cookie }, body: JSON.stringify(body) }), env);
+  worker.fetch(new Request(`${SITE}/api/account${path}`, { method: "POST", headers: { origin, cookie }, body: JSON.stringify(body) }), env, ctx);
 const cookieOf = (response) => response.headers.get("set-cookie").split(";")[0];
 const signIn = async () => cookieOf(await post("/recover", { code: codes[0] }));
 
-test("a recovery code signs in once, however it is typed, and is then used up", async () => {
+test("a backup code signs in once, however it is typed, and is then used up", async () => {
   const typed = codes[0].toLowerCase().replaceAll("-", " ").replaceAll("0", "o");
   const response = await post("/recover", { code: typed });
   assert.equal(response.status, 200);
@@ -59,11 +64,11 @@ test("a recovery code signs in once, however it is typed, and is then used up", 
   assert.equal((await post("/recover", { code: codes[0] })).status, 400);
 });
 
-test("wrong and empty recovery codes are refused", async () => {
+test("wrong and empty backup codes are refused", async () => {
   for (const code of ["", "AAAA-AAAA-AAAA-AAAA", null, { a: 1 }]) assert.equal((await post("/recover", { code })).status, 400);
 });
 
-test("recovery codes are long, different, and only stored as hashes", async () => {
+test("backup codes are long, different, and only stored as hashes", async () => {
   assert.equal(new Set(codes).size, 10);
   for (const code of codes) assert.match(code, /^([0-9A-HJKMNP-TV-Z]{4}-){3}[0-9A-HJKMNP-TV-Z]{4}$/);
   const { results } = await env.DB.prepare("SELECT * FROM recovery_codes").all();
@@ -229,7 +234,7 @@ test("one device or all of them can be signed out", async () => {
   for (const cookie of [first, third]) assert.equal((await (await get(cookie)).json()).signedIn, false);
 });
 
-test("new recovery codes cancel the old ones", async () => {
+test("new backup codes cancel the old ones", async () => {
   const cookie = await signIn();
   const { recoveryCodes } = await (await post("/recovery-codes", {}, { cookie })).json();
   assert.equal((await post("/recover", { code: codes[1] })).status, 400);
@@ -296,7 +301,7 @@ test("ten wrong passwords lock that username for a while, but not the other ways
   assert.equal((await env.DB.prepare("SELECT COUNT(*) AS count FROM password_tries").first()).count, 0);
 });
 
-test("a recovery code leads to a new password, which signs out the other devices", async () => {
+test("a backup code leads to a new password, which signs out the other devices", async () => {
   const other = await signIn();
   const cookie = cookieOf(await post("/recover", { code: codes[1] }));
   assert.equal((await post("/password", { password: PASSWORD }, { cookie })).status, 200);
@@ -442,7 +447,7 @@ test("sign-up needs an email address, and keeps the optional details", async () 
   assert.equal((await signUpWith({ email: EMAIL, phone: "call me" })).status, 400);
   assert.equal((await signUpWith({ email: EMAIL, city: "x".repeat(101) })).status, 400);
   const cookie = cookieOf(await signUpWith({ email: ` ${EMAIL} `, fullName: "Sam\nLee", phone: "+1 (555) 010-0199" }));
-  const expected = { email: EMAIL, fullName: "Sam Lee", phone: "+1 (555) 010-0199", city: "", airport: "" };
+  const expected = { email: EMAIL, emailConfirmed: false, fullName: "Sam Lee", phone: "+1 (555) 010-0199", city: "", airport: "" };
   assert.deepEqual((await (await get(cookie)).json()).profile, expected);
   const data = await worker.fetch(new Request(`${SITE}/api/account/data`, { headers: { cookie } }), env);
   assert.deepEqual((await data.json()).details, expected);
@@ -468,10 +473,177 @@ test("an account without an email still works, and can add and change one", asyn
   }
 });
 
-test("an email address doesn't sign in, and sign-up doesn't say that one is in use", async () => {
+test("an email address nobody confirmed doesn't sign in, and sign-up doesn't say that one is in use", async () => {
   await signUp("Sam");
   const answer = await logIn(EMAIL);
   assert.equal(answer.status, 400);
-  assert.match((await answer.json()).error, /username, not your email/);
+  assert.match((await answer.json()).error, /only works here once it is confirmed/);
   assert.equal((await signUp("Alex")).status, 200);
+});
+
+// Stands in for Resend and keeps what it was asked to send.
+function fakeResend(context, status = 200) {
+  Object.assign(env, { RESEND_API_KEY: "test-key", RESEND_URL: "https://resend.example/emails", ACCOUNT_FROM: "account@travel.example" });
+  const sent = [];
+  context.mock.method(globalThis, "fetch", async (url, { headers, body }) => {
+    assert.equal(url, env.RESEND_URL);
+    assert.equal(headers.authorization, "Bearer test-key");
+    sent.push(JSON.parse(body));
+    return Response.json(status === 200 ? { id: "1" } : { name: "refused" }, { status });
+  });
+  return sent;
+}
+const tokenIn = (email) => email.text.match(/#reset=([\w-]+)/)[1];
+const pinIn = (email) => email.text.match(/PIN is (\d{6})\./)[1];
+const allCookiesOf = (response) => response.headers.getSetCookie().map((cookie) => cookie.split(";")[0]).join("; ");
+
+// Signs Sam up with a confirmed address. Returns the cookies and an empty list of emails.
+async function confirmedSam(context) {
+  await env.DB.prepare("DELETE FROM email_sends").run();
+  const sent = fakeResend(context);
+  const cookie = allCookiesOf(await signUp("Sam"));
+  await settle();
+  assert.equal((await post("/email/confirm", { code: pinIn(sent.pop()) }, { cookie })).status, 200);
+  return { cookie, sent };
+}
+
+test("a PIN confirms the address, only in its own account, with five tries", async (context) => {
+  await env.DB.prepare("DELETE FROM email_sends").run();
+  const sent = fakeResend(context);
+  const response = await signUp("Sam");
+  const cookie = cookieOf(response);
+  const { pinSent, recoveryCodes } = await response.json();
+  assert.deepEqual([pinSent, recoveryCodes.length], [true, 10]);
+  await settle();
+  assert.deepEqual([sent.length, sent[0].to, sent[0].from], [1, [EMAIL], "Gredin Travel Advisor <account@travel.example>"]);
+  const code = pinIn(sent.pop());
+  const wrong = code === "123456" ? "654321" : "123456";
+  const confirm = async (typed, who = cookie) => (await post("/email/confirm", { code: typed }, { cookie: who })).status;
+  assert.ok(!JSON.stringify((await env.DB.prepare("SELECT * FROM email_pins").all()).results).includes(code));
+  assert.equal(await confirm(code, ""), 401);
+  assert.equal(await confirm(code, await signIn()), 400, "it is for another account");
+  for (let i = 0; i < 5; i++) assert.equal(await confirm(wrong), 400);
+  assert.equal(await confirm(code), 400, "the right one no longer works after five wrong ones");
+  await post("/email/send", {}, { cookie });
+  const next = pinIn(sent.pop());
+  await env.DB.prepare("UPDATE email_pins SET expires_at = expires_at - 3600").run();
+  assert.equal(await confirm(next), 400, "expired");
+  await post("/email/send", {}, { cookie });
+  const last = pinIn(sent.pop());
+  assert.equal(await confirm(`${last.slice(0, 3)} ${last.slice(3)}`), 200);
+  assert.equal((await (await get(cookie)).json()).profile.emailConfirmed, true);
+  assert.equal(await confirm(last), 400);
+  assert.equal((await logIn(EMAIL.toUpperCase())).status, 200, "a confirmed address signs in");
+  await settle();
+});
+
+test("one address can be confirmed on one account", async (context) => {
+  const { sent } = await confirmedSam(context);
+  const cookie = cookieOf(await signUp("Alex"));
+  await settle();
+  const answer = await post("/email/confirm", { code: pinIn(sent.pop()) }, { cookie });
+  assert.equal(answer.status, 400);
+  assert.match((await answer.json()).error, /another account/);
+});
+
+test("a reset link sets a new password once, and signs out every device", async (context) => {
+  const { cookie, sent } = await confirmedSam(context);
+  for (const login of ["sam", EMAIL]) {
+    assert.equal((await post("/password/forgot", { login })).status, 200);
+    await settle();
+  }
+  assert.equal(sent.length, 2);
+  const [first, second] = sent.splice(0).map(tokenIn);
+  assert.equal((await post("/password/reset", { token: second, password: "short" })).status, 400);
+  assert.equal((await post("/password/reset", { token: second, password: PASSWORD + " two" })).status, 200, "a weak password doesn't use up the link");
+  await settle();
+  assert.deepEqual(await (await get(cookie)).json(), { signedIn: false });
+  for (const token of [first, second]) assert.equal((await post("/password/reset", { token, password: PASSWORD })).status, 400);
+  assert.equal((await logIn("Sam")).status, 400);
+  assert.equal((await logIn("Sam", PASSWORD + " two")).status, 200);
+  await settle();
+  assert.ok(sent.some(({ subject }) => subject === "Your password was changed"));
+});
+
+test("a reset gives the same answer for everyone, and only emails confirmed addresses", async (context) => {
+  await env.DB.prepare("DELETE FROM email_sends").run();
+  const sent = fakeResend(context);
+  await signUp("Sam");
+  await settle();
+  sent.length = 0;
+  const answers = [];
+  for (const login of ["sam", "nobody", EMAIL, "x@example.com"]) answers.push(await (await post("/password/forgot", { login })).text());
+  await settle();
+  assert.equal(new Set(answers).size, 1);
+  assert.equal(sent.length, 0);
+});
+
+test("a reset link doesn't get around the authenticator app, and expires", async (context) => {
+  const { cookie, sent } = await confirmedSam(context);
+  const { secret } = await (await post("/authenticator/setup", {}, { cookie })).json();
+  assert.equal((await post("/authenticator/turn-on", { code: await currentCode(secret) }, { cookie })).status, 200);
+  await post("/password/forgot", { login: "sam" });
+  await post("/password/forgot", { login: "sam" });
+  await settle();
+  const [first, second] = sent.splice(0).map(tokenIn);
+  assert.deepEqual(await (await post("/password/reset", { token: first, password: PASSWORD })).json(), { needsCode: true });
+  await post("/password/forgot", { login: "sam" });
+  await settle();
+  await env.DB.prepare("UPDATE reset_links SET expires_at = 1").run();
+  assert.equal((await post("/password/reset", { token: tokenIn(sent.pop()), password: PASSWORD })).status, 400);
+  assert.ok(second);
+});
+
+test("the owner hears about new devices and changes, but not about a browser they used before", async (context) => {
+  const { cookie, sent } = await confirmedSam(context);
+  await post("/sign-in/password", { username: "Sam", password: PASSWORD }, { cookie });
+  await settle();
+  assert.equal(sent.length, 0);
+  await logIn("Sam");
+  await settle();
+  assert.deepEqual(sent.splice(0).map(({ subject }) => subject), ["Your account was signed in to on a new device"]);
+  const again = allCookiesOf(await logIn("Sam"));
+  await post("/password", { password: PASSWORD + " two" }, { cookie: again });
+  await settle();
+  assert.equal(sent.at(-1).subject, "Your password was changed");
+  sent.length = 0;
+  // A new address needs a recent sign-in and has to be confirmed. The old one is told.
+  await env.DB.prepare("UPDATE sessions SET verified_at = 1").run();
+  assert.equal((await post("/profile", { email: EMAIL, city: "Denver" }, { cookie: again })).status, 200);
+  assert.equal((await post("/profile", { email: "new@example.com" }, { cookie: again })).status, 403);
+  await env.DB.prepare("UPDATE sessions SET verified_at = unixepoch()").run();
+  assert.equal((await post("/profile", { email: "new@example.com" }, { cookie: again })).status, 200);
+  await settle();
+  assert.deepEqual(sent.map(({ to, subject }) => [to[0], subject.replace(/\d{6}/, "123456")]).sort(), [["new@example.com", "123456 is your PIN for Gredin Travel Advisor"], [EMAIL, "Your email address was changed"]]);
+  assert.equal((await (await get(again)).json()).profile.emailConfirmed, false);
+});
+
+test("nobody is flooded, and a refused email is reported", async (context) => {
+  await env.DB.prepare("DELETE FROM email_sends").run();
+  const sent = fakeResend(context);
+  const cookie = cookieOf(await signUp("Sam"));
+  await settle();
+  const statuses = [];
+  for (let i = 0; i < 5; i++) statuses.push((await post("/email/send", {}, { cookie })).status);
+  assert.deepEqual(statuses, [200, 200, 200, 429, 429]);
+  assert.equal(sent.length, 4);
+  // Sign-ups stop at their share of the day's emails.
+  await env.DB.prepare("DELETE FROM email_sends").run();
+  await env.DB.batch(Array.from({ length: 50 }, (_, i) => env.DB.prepare("INSERT INTO email_sends (kind, address_hash, sent_at) VALUES ('confirm', ?, unixepoch())").bind(String(i))));
+  assert.equal((await post("/email/send", {}, { cookie })).status, 429);
+  await env.DB.prepare("DELETE FROM email_sends").run();
+  context.mock.restoreAll();
+  fakeResend(context, 403);
+  const logged = context.mock.method(console, "error", () => {});
+  assert.equal((await post("/email/send", {}, { cookie })).status, 502);
+  assert.ok(!JSON.stringify(logged.mock.calls.map((call) => call.arguments)).includes(EMAIL), "the address stays out of the logs");
+});
+
+test("without a key for Resend everything but the emails works", async () => {
+  const cookie = cookieOf(await signUp("Sam"));
+  await settle();
+  assert.equal((await (await get(cookie)).json()).emailOn, false);
+  assert.equal((await post("/email/send", {}, { cookie })).status, 503);
+  assert.equal((await post("/password/forgot", { login: "sam" })).status, 503);
+  assert.equal((await logIn("Sam")).status, 200);
 });

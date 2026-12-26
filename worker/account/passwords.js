@@ -60,20 +60,40 @@ async function countTry(env, username) {
     env.DB.prepare("DELETE FROM password_tries WHERE started_at <= ?").bind(time - TRIES_WINDOW),
     env.DB.prepare("INSERT INTO password_tries (username, tries, started_at) VALUES (?, 1, ?) ON CONFLICT (username) DO UPDATE SET tries = tries + 1 RETURNING tries").bind(username, time),
   ]);
-  if (counted.results[0].tries > MAX_TRIES) throw new ApiError(429, "Too many wrong passwords. Wait 15 minutes, or use a passkey or a recovery code.");
+  if (counted.results[0].tries > MAX_TRIES) throw new ApiError(429, "Too many wrong passwords. Wait 15 minutes, or use a passkey or a backup code.");
 }
 
-// Returns the id of the user the username and password belong to.
+// Finds an account by its username, or by its email address if that is confirmed.
+export function findUser(env, login) {
+  const where = login.includes("@") ? "lower(email) = lower(?) AND confirmed_at IS NOT NULL" : "lower(name) = lower(?)";
+  return env.DB.prepare(`SELECT id, name, CASE WHEN confirmed_at IS NOT NULL THEN email END AS email FROM users LEFT JOIN profiles ON profiles.user_id = users.id WHERE ${where}`).bind(login).first();
+}
+
+// Saves a new password, and signs out everything that got in with the old one.
+export const replacePassword = (env, user, savePassword, keepSession = "") =>
+  env.DB.batch([
+    savePassword,
+    env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?").bind(user.id, keepSession),
+    env.DB.prepare("DELETE FROM challenges WHERE user_id = ?").bind(user.id),
+    env.DB.prepare("DELETE FROM reset_links WHERE user_id = ?").bind(user.id),
+    env.DB.prepare("DELETE FROM password_tries WHERE username = lower(?)").bind(user.name),
+  ]);
+
+// Returns the id of the user the username (or confirmed email address) and password belong to.
 export async function acceptPassword(env, typedUsername, typedPassword) {
-  const username = String(typedUsername ?? "").trim().toLowerCase().slice(0, 60);
+  const login = String(typedUsername ?? "").trim().toLowerCase().slice(0, 254);
   const password = String(typedPassword ?? "").slice(0, MAX_LENGTH + 1);
-  if (!username || !password) throw new ApiError(400, "Enter your username and password.");
-  // No username has an @ in it.
-  if (username.includes("@")) throw new FieldError("username", "Sign in with your username, not your email address.");
+  if (!login || !password) throw new ApiError(400, "Enter your username and password.");
+  // An address nobody confirmed goes through the same steps as an unknown username.
+  const username = (await findUser(env, login))?.name.toLowerCase() ?? login;
   await countTry(env, username);
   const saved = await env.DB.prepare("SELECT user_id, hash FROM users JOIN passwords ON passwords.user_id = users.id WHERE lower(name) = lower(?)").bind(username).first();
   const { matches } = await askHasher(env, username, { password, stored: saved?.hash ?? NOBODY });
-  if (!saved || !matches) throw new ApiError(400, "That username and password don't match an account. Check the spelling and caps lock.");
+  if (!saved || !matches) {
+    // Said for every email address, so it doesn't give away which ones have an account.
+    if (login.includes("@")) throw new ApiError(400, "That email address and password don't match an account. An address only works here once it is confirmed, so try your username.");
+    throw new ApiError(400, "That username and password don't match an account. Check the spelling and caps lock.");
+  }
   await env.DB.prepare("DELETE FROM password_tries WHERE username = ?").bind(username).run();
   return saved.user_id;
 }
