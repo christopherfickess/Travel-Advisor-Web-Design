@@ -38,8 +38,8 @@
     <section class="hero has-backdrop" id="top">
       <img class="backdrop" data-backdrop="home" src="/img/nassau/nassau-beach-960.webp" srcset="/img/nassau/nassau-beach-640.webp 640w, /img/nassau/nassau-beach-960.webp 960w, /img/nassau/nassau-beach-1600.webp 1600w" sizes="(max-width: 860px) 160vw, 100vw" width="1600" height="1146" alt="" fetchpriority="high" decoding="async" />
       <div class="hero-copy">
-        <h1>Trips planned by a person who has been there.</h1>
-        <p class="lede">Tell us where you want to go and how you like to travel. You get a day-by-day plan, every booking handled, and someone to message when a flight gets cancelled.</p>
+        <h1 data-setting="headline">Trips planned by a person who has been there.</h1>
+        <p class="lede" data-setting="intro">Tell us where you want to go and how you like to travel. You get a day-by-day plan, every booking handled, and someone to message when a flight gets cancelled.</p>
         <div class="hero-actions">
           <a class="btn" href="#contact">Book a free planning call</a>
           <a class="btn btn-ghost" href="./destinations/">Browse destinations</a>
@@ -81,7 +81,7 @@
     <section class="trips" id="destinations" aria-labelledby="dest-title">
       <div class="section-head">
         <h2 id="dest-title">Destinations</h2>
-        <p>Eleven places we know well, each with a full guide: when to go, where to stay, and a sample plan.</p>
+        <p>Places we know well, each with a full guide: when to go, where to stay, and a sample plan.</p>
       </div>
       <gta-pills data-from="destinationOrder"></gta-pills>
       <gta-destination-grid data-from="destinationOrder"></gta-destination-grid>

@@ -11,7 +11,7 @@ const PIN_TRIES = 5;
 const PER_HOUR = 4;
 // Resend's free plan sends 100 emails a day. Each kind stops at its own total for the
 // day, so a flood of sign-ups can't use up what resets and alerts need.
-const DAILY_TOTAL = { confirm: 50, reset: 75, alert: 95 };
+const DAILY_TOTAL = { confirm: 50, reset: 75, trip: 85, alert: 95 };
 
 export const emailIsOn = (env) => Boolean(env.RESEND_API_KEY);
 
@@ -151,5 +151,17 @@ export async function sendAlert(request, env, userId, what, address) {
       "If it wasn't, change your password and choose \"Sign out everywhere\" in your security settings. If you can't get in, use \"Forgot your password\" or a backup code.",
     ],
     link: { label: "Open your security settings", url: `${new URL(request.url).origin}/account/security/` },
+  });
+}
+
+// Tells a client about their trip. what is a few words, like "Your trip plan is ready".
+export async function sendTripNews(request, env, { to, what, title, tripId }) {
+  if (!emailIsOn(env)) return;
+  const { host, origin } = new URL(request.url);
+  await send(env, "trip", {
+    to,
+    subject: what,
+    paragraphs: [`${what}. It is about "${title}", in your account on ${host}.`, "Sign in to see it. You can answer your advisor on the same page."],
+    link: { label: "Open your trip", url: `${origin}/account/trip/#${tripId}` },
   });
 }

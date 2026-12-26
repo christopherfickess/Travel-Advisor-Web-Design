@@ -15,7 +15,12 @@ export const SITE = {
 };
 
 // The check servers only serve files, so they answer the account pages the way the real site does for a signed-out visitor.
-export const SIGNED_OUT = { prefix: "/api/account", body: JSON.stringify({ signedIn: false }) };
+// /api/site is what the owner changed on the site: nothing.
+const API_ANSWERS = { "/api/account/admin": { state: "signed-out" }, "/api/account": { signedIn: false }, "/api/site": {} };
+export function apiAnswer(url) {
+  const prefix = Object.keys(API_ANSWERS).find((start) => url.startsWith(start));
+  return prefix && JSON.stringify(API_ANSWERS[prefix]);
+}
 
 // Every page (a folder with index.html) as a URL path like /packing/. root is the published folder.
 export function allPages(root) {

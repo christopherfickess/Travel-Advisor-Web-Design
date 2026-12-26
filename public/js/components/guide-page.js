@@ -151,6 +151,11 @@ export class GuidePage extends Component {
     return html`<nav class="stop-nav" aria-label="Neighbouring guides">${stop(prev, "Previous stop", "is-prev")}${stop(next, "Next stop", "is-next")}</nav>`;
   }
 
+  // After the owner hid a guide.
+  updateStops() {
+    this.querySelector(".stop-nav").outerHTML = String(this.stopNav(this.dataset.slug));
+  }
+
   afterRender() {
     const place = this.data;
     Photo.applyPositions(this);

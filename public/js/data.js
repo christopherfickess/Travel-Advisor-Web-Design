@@ -15,11 +15,22 @@ for (const [slug, info] of Object.entries(travelInfo)) Object.assign(destination
 
 // Figures for the strip under the hero are counted from the guides, so
 // they stay true as destinations and photos are added.
+export const countGuides = (order) => [
+  { value: order.length, label: "destination guides" },
+  { value: photoCount, label: "photos from our own trips" },
+  { value: order.length, label: "sample day-by-day plans" },
+  { value: new Set(order.map((slug) => destinations[slug].region)).size, label: "regions covered" },
+];
 const photoCount = Object.values(destinations).reduce(
   (n, d) => n + (d.scenes?.length || 0) + (d.gallery?.length || 0),
   0
 );
-const regionCount = new Set(Object.values(destinations).map((d) => d.region)).size;
+
+// No real fee has been set, so these amounts are examples and the text says so.
+// The owner can change the amounts on the admin page, but not the words around them.
+export const exampleFees = { shortTrip: 150, longTrip: 300 };
+export const planningFeeText = ({ shortTrip, longTrip }) =>
+  `For example, $${shortTrip.toLocaleString("en-US")} for up to a week and $${longTrip.toLocaleString("en-US")} for a longer trip. You get the exact fee in writing after the call, and nothing is charged until you agree.`;
 
 export const content = {
   site: {
@@ -61,6 +72,15 @@ export const content = {
     ],
   },
 
+  // The top of the home page. The build writes it into index.html.
+  home: {
+    headline: "Trips planned by a person who has been there.",
+    intro: "Tell us where you want to go and how you like to travel. You get a day-by-day plan, every booking handled, and someone to message when a flight gets cancelled.",
+  },
+
+  // Shown instead of the contact form while the owner isn't taking new trips.
+  bookingClosedMessage: "We aren't taking new trips right now. Please check back soon.",
+
   itinerary: {
     title: "London and Paris in 8 days",
     label: "A sample plan",
@@ -80,12 +100,7 @@ export const content = {
     { title: "While you're away", text: "One contact for delays, changes, and where to eat tonight. You message, your advisor sorts it out." },
   ],
 
-  proof: [
-    { value: destinationOrder.length, label: "destination guides" },
-    { value: photoCount, label: "photos from our own trips" },
-    { value: destinationOrder.length, label: "sample day-by-day plans" },
-    { value: regionCount, label: "regions covered" },
-  ],
+  proof: countGuides(destinationOrder),
 
   // Guides shown as sample trips on the home page.
   featuredTrips: ["paris", "new-york", "antigua"],
@@ -111,7 +126,7 @@ export const content = {
   feesNote: "Example prices. Gredin is a sample business, and no real fees have been set.",
   fees: [
     { term: "The planning call", text: "Free, about thirty minutes, and you can stop there." },
-    { term: "The planning", text: "For example, $150 for up to a week and $300 for a longer trip. You get the exact fee in writing after the call, and nothing is charged until you agree." },
+    { term: "The planning", text: planningFeeText(exampleFees) },
     { term: "The trip itself", text: "Paid directly to the airlines, hotels, and tour companies, so you see every price." },
   ],
 
@@ -122,7 +137,7 @@ export const content = {
     { q: "What if I have to cancel?", a: "Each booking follows its own provider's rules. Your plan shows the last day to cancel each one for free, and your advisor handles the cancellations for you." },
     { q: "Do I need travel insurance?", a: "It is worth having for any trip with prepaid bookings, and more so for the Caribbean in hurricane season. Buy it soon after your first booking, because some cover depends on how early you buy." },
     { q: "Can you plan somewhere without a guide here?", a: "Ask on the call. If we don't know a place well enough to plan it properly, we'll say so." },
-    { q: "What happens to the details I send?", a: "They are emailed to us and used only to plan your trip. The privacy page says exactly what is collected.", link: { label: "Read the privacy page", href: "privacy/" } },
+    { q: "What happens to the details I send?", a: "They come to us and are used only to plan your trip. The privacy page says exactly what is collected.", link: { label: "Read the privacy page", href: "privacy/" } },
   ],
 
   quote: {
@@ -133,12 +148,13 @@ export const content = {
 
   privacy: [
     { term: "What the form collects", text: "Your name, your email address, and whatever you choose to tell us about the trip." },
-    { term: "Where it goes", text: "The form sends one email to our inbox. The website keeps no copy, unless you are signed in: then your account keeps the trip details, without your name, email address or message. The email stays in the inbox until it is deleted." },
+    { term: "Where it goes", text: "The form sends one email to our inbox, and the website keeps a copy of everything you sent, so we can plan from it. Only the site's owner can open that copy. It is deleted after 12 months, or sooner if you ask. If you are signed in, your account also lists the trip details. The email stays in the inbox until it is deleted." },
+    { term: "Trips we plan for you", text: "If we plan a trip, the website keeps your name and email address with the plan, the bookings and their confirmation codes, what you ticked off, and the messages between us. Only you and the site's owner can open it. You see it in your account if you asked for the trip while signed in, or once you confirm the email address you gave us. Please keep passport and card numbers out of the messages." },
     { term: "What it is used for", text: "Answering you and planning your trip. It is not sold, and it is not used for a mailing list." },
-    { term: "Demo accounts", text: "An account is for trying the site out, and it asks for a username and an email address. Your full name, phone number, home city and preferred airport are optional. We only email you to confirm the address, to reset your password, and to warn you about sign-ins and changes to your account. Please never enter passport or card numbers. The account also holds a scrambled copy of your password that can't be turned back, the public half of each passkey, a small profile photo if you add one, scrambled copies of your backup codes, the secret for your authenticator app if you turn one on, the browser and time of each sign-in, and the trips and requests you save. Your fingerprint or face stays on your device and is never sent to us." },
+    { term: "Demo accounts", text: "An account is for trying the site out, and it asks for a username and an email address. Your full name, phone number, home city and preferred airport are optional. We only email you to confirm the address, to reset your password, to warn you about sign-ins and changes to your account, and to tell you when there is news about a trip we plan for you. Please never enter passport or card numbers. The account also holds a scrambled copy of your password that can't be turned back, the public half of each passkey, a small profile photo if you add one, scrambled copies of your backup codes, the secret for your authenticator app if you turn one on, the browser and time of each sign-in, and the trips and requests you save. The site's owner can see the username that goes with a request or a trip, but not your other account details. Your fingerprint or face stays on your device and is never sent to us." },
     { term: "Cookies and tracking", text: "Signing in sets a cookie that keeps you signed in for up to 30 days, and one that recognises this browser for up to a year, so we can warn you when a new one signs in. A third lasts a few minutes while your sign-in is checked. Your browser also remembers that you are signed in, to show your photo at the top of the page. Without an account, this site's own pages set no cookies. There are no ads or tracking scripts." },
     { term: "Who runs the website", text: "Cloudflare hosts the site, stores the demo accounts, and delivers the form's email. Like any host, it handles technical details such as your IP address to serve pages and block abuse, and it may set a security cookie. Resend delivers the emails about accounts, so it handles the address they go to." },
-    { term: "Seeing or deleting your details", text: "For an account, the security settings have a button to download your data and one to delete the account at once. For the contact form, send a message through the contact form from the same email address, and ask for a copy or for your messages to be deleted." },
+    { term: "Seeing or deleting your details", text: "For an account, the security settings have a button to download your data and one to delete the account at once, together with the trips we planned for you and the requests you sent while signed in. For the contact form, send a message through the contact form from the same email address, and ask for a copy or for your messages to be deleted." },
   ],
 
   sampleTrip,

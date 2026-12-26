@@ -2,7 +2,7 @@
 // Writes the pages that are generated from the data in public/js:
 //   public/destinations/index.html        (all destinations)
 //   public/destinations/<slug>/index.html (one guide each)
-//   public/field-notes/, public/packing/, public/sample-trip/ public/account/ and public/privacy/
+//   public/field-notes/, public/packing/, public/sample-trip/ public/account/, public/admin/ and public/privacy/
 // Each page is a thin shell: <title>, description, and the component tags.
 // The guide content itself renders from js/destinations.js in the browser.
 // Runs in every `npm run build`.
@@ -268,6 +268,42 @@ await writeFile(
   })
 );
 
+await mkdir(join(root, "account", "trip"), { recursive: true });
+await writeFile(
+  join(root, "account", "trip", "index.html"),
+  page({
+    depth: 2,
+    title: `Your trip | ${site.name}`,
+    description: "The trip we are planning for you: the plan by day, bookings, a checklist and messages.",
+    themeColor: "#14262E",
+    path: "account/trip/",
+    indexed: false,
+    main: `    <gta-trip></gta-trip>
+    <noscript><h1>Your trip</h1><p>This page needs JavaScript.</p></noscript>`,
+  })
+);
+
+// The owner's page. Anyone can open the page itself. What is on it only goes to the owner (worker/admin/owner.js).
+await mkdir(join(root, "admin"), { recursive: true });
+await writeFile(
+  join(root, "admin", "index.html"),
+  page({
+    depth: 1,
+    title: `Admin | ${site.name}`,
+    description: "For the owner of the site.",
+    themeColor: "#14262E",
+    path: "admin/",
+    indexed: false,
+    main: `    <section class="page-head is-plain">
+      <h1>Admin</h1>
+    </section>
+    <section class="account">
+      <gta-admin></gta-admin>
+      <noscript><p>This page needs JavaScript.</p></noscript>
+    </section>`,
+  })
+);
+
 // Privacy.
 await mkdir(join(root, "privacy"), { recursive: true });
 await writeFile(
@@ -288,11 +324,12 @@ await writeFile(
   })
 );
 
-// Keep the hand-written home page's link-preview tags and backdrop photos in step.
+// Keep the hand-written home page's headline, link-preview tags and backdrop photos in step.
 const homePath = join(root, "index.html");
 const home = await readFile(homePath, "utf8");
 const homeTags = ogTags({ title: `${site.name} | Trips planned by a person`, description: "Gredin Travel Advisor plans your trip day by day, books it, and stays on call while you travel.", path: "", image: "img/og/home.jpg" });
 const nextHome = home
+  .replace(/(<(h1|p)\b[^>]*data-setting="(\w+)"[^>]*>)[\s\S]*?<\/\2>/g, (_, opening, tag, name) => `${opening}${esc(content.home[name])}</${tag}>`)
   .replace(/<img class="backdrop" data-backdrop="([\w-]+)"[^>]*>/g, (_, name) => backdrop(name, { eager: name === "home" }))
   .replace(/<!-- og:start -->[\s\S]*?<!-- og:end -->/, `<!-- og:start -->\n  ${homeTags}\n  <!-- og:end -->`);
 if (nextHome !== home) await writeFile(homePath, nextHome);

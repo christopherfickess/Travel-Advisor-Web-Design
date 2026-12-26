@@ -7,6 +7,7 @@ import { createPasskey, passkeysWork, usePasskey } from "../lib/passkeys.js";
 import { passwordBox } from "../lib/password-box.js";
 import { emailField, optionalFields, typedProfile } from "../lib/profile-fields.js";
 import { squarePhoto } from "../lib/profile-photo.js";
+import { tripDates } from "../lib/trip-plan.js";
 import { AccountView } from "./account-view.js";
 import { personIcon, profilePhoto } from "./person-icon.js";
 
@@ -252,6 +253,25 @@ export class AccountPage extends AccountView {
     this.onClick("back", async () => this.showSignIn());
   }
 
+  // Trips the site's owner planned for this account. Most accounts have none, so nothing shows then.
+  plannedTrips(trips) {
+    if (!trips.length) return "";
+    return html`
+      <section class="portal-panel" aria-labelledby="planned-title">
+        <h2 id="planned-title">Trips we're planning for you</h2>
+        <ul class="security-list">
+          ${trips.map(
+            (trip) => html`
+              <li>
+                <p class="security-what"><a href="${link(`account/trip/#${trip.id}`)}">${trip.title}</a></p>
+                <p class="security-when">${tripDates(trip.startDate, trip.days) || "No dates yet"}</p>
+              </li>`
+          )}
+        </ul>
+      </section>
+    `;
+  }
+
   savedTrips(trips) {
     const places = resolve("destinations");
     const nameOf = (trip) => places[trip.guide]?.name ?? trip.guide;
@@ -385,10 +405,12 @@ export class AccountPage extends AccountView {
         </div>
         <p class="account-hint">Only you see your photo.</p>
         <div class="account-actions account-main-actions">
+          ${account.owner ? html`<a class="btn btn-small" href="${link("admin/")}">Admin page</a>` : ""}
           <a class="btn btn-small" href="${link("account/security/")}">Security settings</a>
           <button class="btn btn-small btn-ghost" type="button" data-action="sign-out">Sign out</button>
         </div>
       </section>
+      ${this.plannedTrips(account.plannedTrips)}
       ${this.savedTrips(account.trips)}
       ${this.pastRequests(account.requests)}
       ${this.details(account)}
@@ -415,7 +437,7 @@ export class AccountPage extends AccountView {
       this.onClick(`remove-request-${index}`, async () => {
         await callAccount("/requests/remove", { id });
         await this.load();
-        this.say("Removed from your account. The email we received stays in our inbox.");
+        this.say("Removed from your account. We still have the request itself. The privacy page says how to have it deleted.");
       })
     );
     this.onSubmit("profile", async (fields) => {

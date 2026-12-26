@@ -1,4 +1,7 @@
 // /api/account: the demo customer accounts. Reading is GET, everything else is POST.
+import { listPlannedTrips } from "../admin/client.js";
+import { ADMIN_ROUTES } from "../admin/index.js";
+import { isOwner } from "../admin/owner.js";
 import { authenticatorIsOn, checkAuthenticator } from "./authenticator.js";
 import { emailIsOn, findResetLink, later, sendAlert, sendPin, sendReset } from "./emails.js";
 import { ApiError, FieldError, json, readJson } from "./http.js";
@@ -17,7 +20,7 @@ async function overview(request, env) {
   const counts = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM passkeys WHERE user_id = ?1) AS passkeys, (SELECT COUNT(*) FROM recovery_codes WHERE user_id = ?1 AND used_at IS NULL) AS codes, (SELECT version FROM photos WHERE user_id = ?1) AS photo, EXISTS (SELECT 1 FROM passwords WHERE user_id = ?1) AS password")
     .bind(session.user_id)
     .first();
-  return json({ signedIn: true, emailOn: emailIsOn(env), name: session.user_name, createdAt: session.user_created_at, photo: counts.photo, hasPassword: Boolean(counts.password), passkeys: counts.passkeys, recoveryCodesLeft: counts.codes, profile: await readProfile(env, session.user_id), ...(await trips.listTrips(env, session.user_id)) });
+  return json({ signedIn: true, emailOn: emailIsOn(env), name: session.user_name, createdAt: session.user_created_at, photo: counts.photo, hasPassword: Boolean(counts.password), passkeys: counts.passkeys, recoveryCodesLeft: counts.codes, profile: await readProfile(env, session.user_id), ...(await trips.listTrips(env, session.user_id)), plannedTrips: await listPlannedTrips(env, session.user_id), owner: await isOwner(env, session.user_id) });
 }
 
 async function signUpOptions(request, env, body) {
@@ -173,6 +176,7 @@ const ROUTES = {
   "POST /api/account/trips/remove": trips.removeTrip,
   "POST /api/account/requests/remove": trips.removeRequest,
   "POST /api/account/delete": settings.deleteAccount,
+  ...ADMIN_ROUTES,
 };
 
 // These read the request themselves, because it isn't JSON.

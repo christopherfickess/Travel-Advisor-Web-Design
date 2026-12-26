@@ -1,4 +1,5 @@
 // The security settings: what can get into the account, and the visitor's own data.
+import { deletePlanning, exportPlanning } from "../admin/client.js";
 import { authenticatorIsOn, confirmAuthenticator, removeAuthenticator, startAuthenticator } from "./authenticator.js";
 import { later, sendAlert } from "./emails.js";
 import { ApiError, clearCookie, json, tidyText } from "./http.js";
@@ -154,6 +155,7 @@ export async function downloadData(request, env) {
     authenticatorApp: access.authenticatorOn,
     savedTrips: trips.map(({ guide, dates, notes, createdAt }) => ({ guide, dates, notes, saved: asDate(createdAt) })),
     pastRequests: requests.map(({ id, createdAt, ...rest }) => ({ ...rest, sent: asDate(createdAt) })),
+    ...(await exportPlanning(env, session.user_id)),
   });
 }
 
@@ -163,6 +165,7 @@ export async function deleteAccount(request, env) {
   const cookie = await endSession(request, env);
   await env.DB.batch([
     env.DB.prepare("DELETE FROM challenges WHERE user_id = ?").bind(session.user_id),
+    deletePlanning(env, session.user_id),
     env.DB.prepare("DELETE FROM users WHERE id = ?").bind(session.user_id),
   ]);
   return json({ ok: true }, { cookies: [cookie] });

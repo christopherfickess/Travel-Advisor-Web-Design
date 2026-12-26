@@ -142,7 +142,7 @@ try {
     assert.equal(await page.textContent("[data-todo-count]"), "2 of 5 done");
     await page.locator(".todo-list input").nth(2).check();
     assert.equal(await page.textContent("[data-todo-count]"), "3 of 5 done", "ticking a task updates the count");
-    await page.fill("[name=reply]", "<img src=x> hello");
+    await page.fill("[data-form=message] [name=text]", "<img src=x> hello");
     await page.click(".message-form button");
     assert.match(await page.textContent(".message:last-child"), /not sent.*<img src=x> hello/, "a message is added as plain text and marked as not sent");
     assert.equal(await page.locator(".message img").count(), 0);

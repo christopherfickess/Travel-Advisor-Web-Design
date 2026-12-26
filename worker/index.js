@@ -1,6 +1,7 @@
 // The site's only server code. Cloudflare sends /api/* here (see
 // run_worker_first in wrangler.jsonc) and serves every other path from public/.
 import { handleAccount } from "./account/index.js";
+import { publicSettings } from "./admin/settings.js";
 import { handleContact } from "./contact.js";
 
 // Cloudflare runs this one by itself (see durable_objects in wrangler.jsonc).
@@ -10,6 +11,7 @@ export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
     if (pathname === "/api/contact") return handleContact(request, env);
+    if (pathname === "/api/site" && request.method === "GET") return publicSettings(request, env);
     if (pathname === "/api/account" || pathname.startsWith("/api/account/")) return handleAccount(request, env, ctx);
     return new Response("Not found", { status: 404 });
   },

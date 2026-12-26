@@ -1,8 +1,11 @@
 // POST /api/contact: checks the contact form and emails it to the site owner
-// through Cloudflare Email Service. Nothing is stored, except that a signed-in
-// visitor's trip details are kept in their account (see account/trips.js).
+// through Cloudflare Email Service. A copy is kept for the admin page (see
+// admin/requests.js), and a signed-in visitor gets the trip details in their
+// account too (see account/trips.js).
 import { EMAIL_PATTERN } from "./account/http.js";
 import { rememberRequest } from "./account/trips.js";
+import { keepInquiry } from "./admin/requests.js";
+import { bookingClosed } from "./admin/settings.js";
 
 const MAX_BODY_BYTES = 30000;
 const MAX_LENGTH = {
@@ -62,6 +65,8 @@ export async function handleContact(request, env) {
   if (field("call-day") && !callDay) return reply(400, "Pick a valid day for the call.");
   const callTime = [callDay || "Any day", line("call-time") || "any time"].join(", ");
 
+  if (await bookingClosed(env)) return reply(409, "We aren't taking new trips right now, so nothing was sent.");
+
   if (!env.CONTACT_TO) {
     console.error("Contact email not sent: the CONTACT_TO secret is not set.");
     return reply(503, "The contact form isn't set up yet.");
@@ -101,9 +106,11 @@ export async function handleContact(request, env) {
     console.error("Contact email failed:", error.code, error.message);
     return reply(502, "The message could not be sent.");
   }
-  const remembered = await rememberRequest(request, env, {
+  const trip = {
     destination: line("destination"), dates: line("dates"), travellers: line("travellers"), budget: line("budget"),
     pace: line("pace"), interests: line("interests"), callTime,
-  });
+  };
+  await keepInquiry(request, env, { name, email, ...trip, timeZone: line("time-zone"), message: field("message") });
+  const remembered = await rememberRequest(request, env, trip);
   return reply(200, remembered ? `${THANKS} You can see it in your account.` : THANKS);
 }
