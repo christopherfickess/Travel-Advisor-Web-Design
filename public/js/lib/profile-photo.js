@@ -16,8 +16,8 @@ export async function squarePhoto(file) {
     // A phone can run out of memory unpacking a very large photo. An <img> can unpack it smaller.
     image = await createImageBitmap(photo).catch(() => loadImage(photo));
   } catch {
-    if (isHeic(bytes)) throw new Error("That photo is in the HEIC format, which this browser can't open. Take a screenshot of it and pick that instead.");
-    throw new Error("That file couldn't be opened as a photo. Try a JPEG or PNG.");
+    if (!isHeic(bytes)) throw new Error("That file couldn't be opened as a photo. Try a JPEG or PNG.");
+    image = await openHeic(bytes);
   }
   const { width, height } = image;
   const side = Math.min(width, height);
@@ -40,6 +40,17 @@ async function loadImage(photo) {
   } finally {
     URL.revokeObjectURL(image.src);
   }
+}
+
+// Safari opens these by itself. For other browsers see heic-worker.js.
+function openHeic(bytes) {
+  const worker = new Worker(new URL("heic-worker.js", import.meta.url));
+  return new Promise((resolve, reject) => {
+    const fail = () => reject(new Error("That photo couldn't be converted on this device. Take a screenshot of it and pick that instead."));
+    worker.onmessage = ({ data }) => (data.bitmap ? resolve(data.bitmap) : fail());
+    worker.onerror = fail;
+    worker.postMessage(bytes, [bytes]);
+  }).finally(() => worker.terminate());
 }
 
 // iPhones and some Android phones save photos this way. The file names its format near the start.

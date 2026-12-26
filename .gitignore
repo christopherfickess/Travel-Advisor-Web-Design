@@ -7,3 +7,4 @@ node_modules/
 # reports written by the checks
 quality-report.md
 lighthouse.json
+public/js/vendor/
