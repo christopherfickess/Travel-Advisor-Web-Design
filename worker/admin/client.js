@@ -62,4 +62,7 @@ export async function exportPlanning(env, userId) {
 }
 
 // For deleting an account. Runs before the account itself goes, because the address is looked up there.
-export const deletePlanning = (env, userId) => env.DB.prepare(`DELETE FROM client_trips WHERE ${THEIRS}`).bind(userId);
+export const deletePlanning = (env, userId) => [
+  env.DB.prepare("DELETE FROM client_notes WHERE email = (SELECT lower(email) FROM profiles WHERE user_id = ? AND confirmed_at IS NOT NULL)").bind(userId),
+  env.DB.prepare(`DELETE FROM client_trips WHERE ${THEIRS}`).bind(userId),
+];

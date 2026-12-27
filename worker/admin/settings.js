@@ -1,7 +1,7 @@
 // What an admin can change on the public site. Only changes are stored: anything
 // left out keeps the wording in public/js/data.js. public/js/lib/site-settings.js puts them on the page.
 // Pausing new trips and the notice work at once, from the database. Everything else is only
-// proposed there: tools/settings-pr.mjs turns it into a pull request, and visitors see it once
+// proposed there: tools/review-pr.mjs turns it into a pull request, and visitors see it once
 // that is merged, from public/site-settings.json.
 import { ApiError, FieldError, json, optionalText, tidyText } from "../account/http.js";
 import { GUIDE_PATTERN } from "./plan.js";

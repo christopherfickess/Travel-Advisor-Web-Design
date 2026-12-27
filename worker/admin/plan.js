@@ -57,6 +57,9 @@ export function checkTrip(typed) {
   };
 }
 
+// The part of a plan that fits another client too.
+export const planToReuse = ({ days, bookings, checklist }) => ({ days, bookings: bookings.map(({ what, note }) => ({ what, when: "", code: "", status: "waiting", note })), checklist });
+
 export const readTrip = (row) => ({ ...row, plan: JSON.parse(row.plan), done: JSON.parse(row.done), shared: Boolean(row.shared) });
 
 // Several lines of text. Keeps the line breaks.

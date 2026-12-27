@@ -1,7 +1,7 @@
-// Tests for tools/settings-pr.mjs against a fake Cloudflare and a fake GitHub. Run: npm test
+// Tests for tools/review-pr.mjs against a fake Cloudflare and a fake GitHub. Run: npm test
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { proposeSettings } from "../settings-pr.mjs";
+import { describeSettings, fetchPhotos, findDatabase, guidesFile, mergeGuides, propose, readWaitingGuides, readWaitingSettings } from "../review-pr.mjs";
 
 const REPO = "sam/site";
 let row, published, branches, pulls, reviewers, files, messages, warnings, refuse;
@@ -29,15 +29,18 @@ async function github(method, path, body) {
   }
   if (method === "PATCH") return Object.assign(pulls.find(({ number }) => path === `/pulls/${number}`), body);
   if (method === "DELETE") { if (!branches.delete(branch)) throw refused(422); return null; }
-  if (path === "/git/ref/heads/main") return { object: { sha: "main" } };
-  if (path === "/git/refs") return branches.add(body.ref.replace("refs/heads/", ""));
-  if (method === "GET") return { sha: "old" };
-  if (method === "PUT") return files.push(JSON.parse(Buffer.from(body.content, "base64")));
+  if (path === "/git/blobs") return files.push(JSON.parse(Buffer.from(body.content, "base64"))), { sha: "blob" };
+  if (path === "/git/trees") return assert.deepEqual(body, { base_tree: "main", tree: [{ path: "public/site-settings.json", mode: "100644", type: "blob", sha: "blob" }] }), { sha: "tree" };
+  if (path === "/git/commits") return assert.deepEqual(body.parents, ["main"]), { sha: "commit" };
+  if (path === "/git/refs") return assert.equal(body.sha, "commit"), branches.add(body.ref.replace("refs/heads/", ""));
   if (path === "/pulls") { const pull = { number: pulls.length + 1, state: "open", head: { ref: body.head, repo: { full_name: REPO } }, body: body.body }; pulls.push(pull); return pull; }
   if (path.endsWith("/requested_reviewers")) return reviewers.push(...body.reviewers);
   throw new Error(`Unexpected ${method} ${path}`);
 }
-const run = () => proposeSettings({ call, github, domain: "x", database: "db", published, repo: REPO, log: (text) => messages.push(text), warn: (text) => warnings.push(text) });
+async function run() {
+  const waiting = await readWaitingSettings(await findDatabase(call, "x", "db"), published);
+  await propose({ github, repo: REPO, base: "main", prefix: "site-settings/", waiting, describe: () => describeSettings(waiting, published), log: (text) => messages.push(text), warn: (text) => warnings.push(text) });
+}
 const states = () => pulls.map(({ state }) => state);
 
 test("a saved change becomes one pull request that the owner is asked to review", async () => {
@@ -85,4 +88,28 @@ test("it says which setting to turn on, and carries on from there", async () => 
   refuse = "POST /pulls/1/requested_reviewers";
   await run();
   assert.deepEqual([states(), warnings.length], [["open"], 1]);
+});
+
+test("changed guides join the ones that were merged before, and unknown guides are left out", async () => {
+  const live = { change: 2, guides: { paris: { summary: "Old", intro: "Kept" }, london: { intro: "Kept too" } } };
+  const rows = [
+    { guide: "paris", value: JSON.stringify({ summary: "New </script>" }), change: 3 },
+    { guide: "london", value: JSON.stringify({ intro: "Merged already" }), change: 1 },
+    { guide: "atlantis", value: JSON.stringify({ summary: "Sunk" }), change: 4 },
+  ];
+  const waiting = await readWaitingGuides(async () => rows, live, { paris: {}, london: {} });
+  const merged = mergeGuides(waiting, live);
+  assert.deepEqual(merged, { change: 3, guides: { paris: { summary: "New </script>", intro: "Kept" }, london: { intro: "Kept too" } } });
+  assert.deepEqual((await import(`data:text/javascript,${encodeURIComponent(guidesFile(merged))}`)).guideEdits, merged);
+  await assert.rejects(readWaitingGuides(async () => [{ guide: "paris", value: '{"budget":{"dollars":"1"}}', change: 5 }], live, { paris: {} }));
+});
+
+test("new photos are written in every size, and a broken one stops the pull request", async () => {
+  const webp = Buffer.from("RIFF0000WEBPVP8 ").toString("base64");
+  const guides = { paris: { cardPhoto: { file: "img/paris/new" }, gallery: [{ file: "img/paris/old" }] } };
+  const written = [];
+  const work = { exists: (path) => path.includes("/old-"), write: (path) => written.push(path) };
+  await fetchPhotos(async () => [640, 960, 1600].map((size) => ({ size, data: webp })), guides, work);
+  assert.deepEqual(written, [640, 960, 1600].map((size) => `public/img/paris/new-${size}.webp`));
+  await assert.rejects(fetchPhotos(async () => [{ size: 640, data: webp }], guides, work), /missing or broken/);
 });

@@ -2,6 +2,7 @@
 import { html, resolve } from "../core.js";
 import { callAccount } from "../lib/account-api.js";
 import { draftFromGuide, lines, messageView, stopsAsText, stopsFromText, tripView } from "../lib/trip-plan.js";
+import { replyMenu, watchReplyMenu } from "./admin-replies.js";
 import { messageList, tripPortal, watchPortal } from "./client-portal.js";
 
 const EMPTY_PLAN = { days: [], bookings: [], checklist: [] };
@@ -33,6 +34,7 @@ const typedBasics = ({ title, clientName, clientEmail, startDate, travellers, gu
 // requestId is the contact form request it starts from, if there is one.
 export function showNewTrip(page, requestId) {
   const places = resolve("destinations");
+  const { templates } = page.data;
   const request = page.data.requests.find(({ id }) => id === Number(requestId));
   const wanted = request?.destination.toLowerCase() ?? "";
   const guide = Object.keys(places).find((slug) => wanted.includes(places[slug].name.toLowerCase())) ?? "";
@@ -42,14 +44,21 @@ export function showNewTrip(page, requestId) {
       <h2 id="new-title" tabindex="-1">New trip</h2>
       <p>${request?.dates ? `They asked for: ${request.dates}. ` : ""}It stays a draft that only you see until you share it.</p>
       <form data-form="new-trip" data-keep>
-        ${basics(trip, { photoLabel: "Start from the sample plan for" })}
+        ${basics(trip, { photoLabel: templates.length ? "Guide, for its photo and sample plan" : "Start from the sample plan for" })}
+        ${templates.length
+          ? html`<label class="field"><span>Start from</span>
+              <select name="template"><option value="">The guide's sample plan</option>${templates.map((template, index) => html`<option value="${index}">Template: ${template.name}</option>`)}</select>
+            </label>`
+          : ""}
         <button class="btn" type="submit">Create the draft</button>
       </form>
     </section>
   `);
   page.onSubmit("new-trip", async (fields) => {
     const typed = typedBasics(fields);
-    const { id } = await callAccount("/admin/trips/create", { ...typed, request: request?.id, plan: typed.guide ? draftFromGuide(places[typed.guide]) : EMPTY_PLAN });
+    const template = templates[fields.template?.value || -1];
+    const plan = template?.plan ?? (typed.guide ? draftFromGuide(places[typed.guide]) : EMPTY_PLAN);
+    const { id } = await callAccount("/admin/trips/create", { ...typed, guide: typed.guide || template?.guide, request: request?.id, plan });
     await page.go(`#trip=${id}`, "Draft created.");
   });
 }
@@ -121,7 +130,17 @@ export async function showTrip(page, id, options) {
       <div class="account-actions">
         <button class="btn btn-small" type="button" data-action="share">${trip.shared ? "Stop sharing" : "Share with the client"}</button>
         <a class="btn btn-small btn-ghost" href="#preview=${trip.id}">See it as the client</a>
+        <button class="btn btn-small btn-ghost" type="button" data-action="copy">Copy this trip</button>
+        ${trip.clientEmail ? html`<a class="btn btn-small btn-ghost" href="#client=${encodeURIComponent(trip.clientEmail.toLowerCase())}">Client</a>` : ""}
       </div>
+      <details>
+        <summary>Save as a template</summary>
+        <form data-form="template">
+          <p>Keeps the days, bookings and things to do for other trips. The client, dates and confirmation codes stay out.</p>
+          <label class="field"><span>Template name</span><input name="name" value="${trip.title}" required maxlength="100" autocomplete="off" /></label>
+          <button class="btn btn-small" type="submit">Save template</button>
+        </form>
+      </details>
     </section>
     <form class="plan-form" data-form="trip" data-keep>
       <section class="portal-panel" aria-labelledby="basics-title">
@@ -152,6 +171,7 @@ export async function showTrip(page, id, options) {
       <ul class="message-list" aria-live="polite">${messageList(messageView(trip.messages, trip.clientName || "The client"))}</ul>
       ${trip.shared
         ? html`<form class="message-form" data-form="message" data-keep>
+            ${replyMenu(page.data)}
             <label class="field"><span>Write to the client</span><textarea name="text" rows="3" maxlength="1000" required></textarea></label>
             <button class="btn btn-small" type="submit">Send</button>
           </form>`
@@ -206,7 +226,21 @@ export async function showTrip(page, id, options) {
     await callAccount("/admin/trips/share", { id: trip.id, shared: !trip.shared });
     await page.go(`#trip=${trip.id}`, trip.shared ? "Only you see this trip now." : "The trip is shared.");
   });
+  page.onClick("copy", async () => {
+    if (page.unsaved) throw new Error("Save your changes first.");
+    const { id: copy } = await callAccount("/admin/trips/copy", { trip: trip.id });
+    await page.go(`#trip=${copy}`, "Copied. This is the new draft, without a client or dates.");
+  });
+  page.onSubmit("template", async ({ name }) => {
+    if (page.unsaved) throw new Error("Save your changes first.");
+    await callAccount("/admin/templates/save", { id: trip.id, name: name.value });
+    await page.go("#trips", "Template saved. It is under your trips, and you can pick it for a new trip.");
+  });
   if (trip.shared) {
+    const messageForm = page.view.querySelector('[data-form="message"]');
+    watchReplyMenu(messageForm, page.data, trip.clientName, (text) => {
+      if (text) messageForm.elements.text.value = text;
+    });
     page.onSubmit("message", async ({ text }) => {
       const { messages } = await callAccount("/admin/trips/message", { id: trip.id, text: text.value });
       page.view.querySelector(".message-list").innerHTML = String(messageList(messageView(messages, trip.clientName || "The client")));
