@@ -2,11 +2,11 @@
 // parts that differ from the live guide are sent. They go to GitHub for review.
 import { html, link, resolve } from "../core.js";
 import { callAccount } from "../lib/account-api.js";
+import { REVIEW_STEPS, reviewLinks } from "../lib/github-review.js";
 import { GUIDE_FIELDS, SEASONS, samePart, tidyPart } from "../lib/guide-fields.js";
 import { sendGuidePhoto } from "../lib/guide-photo.js";
 import { lines } from "../lib/trip-plan.js";
 
-const PULL_REQUESTS = "https://github.com/christopherfickess/Travel-Advisor-Web-Design/pulls";
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const EXTRAS = { caption: "Caption", label: "Name shown on the photo" };
 const oneLine = (text) => text.replace(/\s+/g, " ").trim();
@@ -109,9 +109,9 @@ export function showGuide(page, slug, options) {
     ${edits ? html`
       <section class="portal-panel admin-wide" aria-labelledby="waiting-title">
         <h2 id="waiting-title">Waiting for review</h2>
-        <p>These changes aren't on the site yet: ${Object.keys(edits).map((name) => titleOf(name).toLowerCase()).join(", ")}. They become a pull request on GitHub, usually within half an hour, and go live about five minutes after it is merged.</p>
+        <p>These changes aren't on the site yet: ${Object.keys(edits).map((name) => titleOf(name).toLowerCase()).join(", ")}. ${REVIEW_STEPS}</p>
         <div class="account-actions">
-          <a class="btn btn-small" href="${PULL_REQUESTS}" target="_blank" rel="noopener">Open GitHub</a>
+          ${reviewLinks()}
           <button class="btn btn-small btn-ghost" type="button" data-action="drop">Drop these changes</button>
         </div>
       </section>` : ""}

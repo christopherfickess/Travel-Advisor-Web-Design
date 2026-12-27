@@ -2,7 +2,7 @@ name: Admin page changes
 
 # Opens a pull request when an admin changed settings or guides that need a review
 # (tools/review-pr.mjs). "Run workflow" does it without waiting for the next time.
-# GitHub can start a scheduled run late. It also pauses them after 60 days without
+# GitHub can start a scheduled run hours late, or skip it. It also pauses them after 60 days without
 # a change to the repository, and emails you first.
 on:
   schedule:

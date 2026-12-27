@@ -336,7 +336,7 @@ trips and shares them with clients, and changes the site's settings.
 - **Site settings.** Pausing new trips and the notice work at once. The rest (the example fees, which
   guides are listed, the home page's headline and introduction, the about text, what is included, and
   the questions) becomes a pull request first. The [Admin page changes workflow](https://github.com/christopherfickess/Travel-Advisor-Web-Design/actions/workflows/settings.yml)
-  looks for saved changes every 15 minutes, though GitHub can be late, and asks the repository's owner
+  looks for saved changes every 15 minutes, though GitHub can be hours late (**Run workflow** starts it at once), and asks the repository's owner
   for a review. Merging deploys the change, and closing the pull request rejects it. Saving again replaces an open one.
   - **Set up once:** turn on **Allow GitHub Actions to create and approve pull requests** in the
     [Actions settings](https://github.com/christopherfickess/Travel-Advisor-Web-Design/settings/actions), under Workflow permissions.

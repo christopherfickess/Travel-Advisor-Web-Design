@@ -3,10 +3,10 @@
 // once. The rest goes to GitHub as a pull request (worker/admin/settings.js).
 import { html, resolve } from "../core.js";
 import { callAccount } from "../lib/account-api.js";
+import { REVIEW_STEPS, reviewLinks } from "../lib/github-review.js";
 import { lines } from "../lib/trip-plan.js";
 import { standardSettings } from "../lib/site-settings.js";
 
-const PULL_REQUESTS = "https://github.com/christopherfickess/Travel-Advisor-Web-Design/pulls";
 const same = (one, other) => JSON.stringify(one) === JSON.stringify(other);
 let rows = 0;
 
@@ -59,9 +59,9 @@ export function showSettings(page, options) {
     ${published ? html`
       <section class="portal-panel" aria-labelledby="waiting-title">
         <h2 id="waiting-title">Waiting for review</h2>
-        <p>Your last changes aren't on the site yet. They become a pull request on GitHub, usually within half an hour, and go live about five minutes after it is merged.</p>
+        <p>Your last changes aren't on the site yet. ${REVIEW_STEPS}</p>
         <div class="account-actions">
-          <a class="btn btn-small" href="${PULL_REQUESTS}" target="_blank" rel="noopener">Open GitHub</a>
+          ${reviewLinks()}
           <button class="btn btn-small btn-ghost" type="button" data-discard>Drop these changes</button>
         </div>
       </section>` : ""}
