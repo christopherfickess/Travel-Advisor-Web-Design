@@ -137,7 +137,7 @@ worker/account/               server code: customer accounts
 worker/admin/                 server code: requests, planned trips and site settings
 migrations/                   the accounts database, one file per change
 wrangler.jsonc                Cloudflare settings: address, email sender, rate limit
-.github/workflows/            deploy.yml deploys main, quality.yml checks pull requests
+.github/workflows/            deploy.yml deploys main, quality.yml checks pull requests, admins.yml and settings.yml serve the admin page
 tools/
   setup-cloudflare.mjs        prepares the Cloudflare account before a deploy
   deploy.mjs                  the deploy command
@@ -321,12 +321,19 @@ trips and shares them with clients, and changes the site's settings.
 - **Trips** start empty, or from a guide's sample plan. A trip belongs to the account that sent
   the request. Without one, it belongs to whoever confirms the client's email address. Clients only
   see it after **Share with the client**.
-- **Site settings** cover a notice, closing the contact form, the example fees, which guides are
-  listed, the home page's headline and introduction, the about text, what is included, and the
-  questions. The database holds only what differs from `js/data.js`, and pages load it from
-  `/api/site.js`. Hiding a guide takes it out of the lists, but its page and the sitemap stay.
-  The fees are always shown as examples: to charge real ones, change `feesNote` and
-  `planningFeeText` in `js/data.js`.
+- **Site settings.** Pausing new trips and the notice work at once. The rest (the example fees, which
+  guides are listed, the home page's headline and introduction, the about text, what is included, and
+  the questions) becomes a pull request first. The [Site settings workflow](https://github.com/christopherfickess/Travel-Advisor-Web-Design/actions/workflows/settings.yml)
+  looks for saved changes every 15 minutes, though GitHub can be late, and asks the repository's owner
+  for a review. Merging deploys the change, and closing the pull request rejects it. Saving again replaces an open one.
+  - **Set up once:** turn on **Allow GitHub Actions to create and approve pull requests** in the
+    [Actions settings](https://github.com/christopherfickess/Travel-Advisor-Web-Design/settings/actions), under Workflow permissions.
+  - **Why the site doesn't open it itself:** that would need a GitHub key on the site, and whoever stole it could change the code.
+  - The quality checks don't start by themselves on these pull requests. The deploy still runs the fast ones.
+  - `public/site-settings.json` holds the reviewed settings, only what differs from `js/data.js`. Pages load
+    them from `/api/site.js`. Hiding a guide takes it out of the lists, but its page and the sitemap stay.
+  - The fees are always shown as examples: to charge real ones, change `feesNote` and
+    `planningFeeText` in `js/data.js`.
 
 `npm run admin` tests all of it in a browser.
 

@@ -13,7 +13,7 @@ import { pathToFileURL } from "node:url";
 
 const API = "https://api.cloudflare.com/client/v4";
 
-function cloudflareClient(token) {
+export function cloudflareClient(token) {
   return async function call(path, body) {
     const response = await fetch(API + path, {
       method: body ? "POST" : "GET",
