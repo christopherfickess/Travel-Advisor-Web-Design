@@ -6,6 +6,7 @@ import { REVIEW_STEPS, reviewLinks } from "../lib/github-review.js";
 import { GUIDE_FIELDS, SEASONS, samePart, tidyPart } from "../lib/guide-fields.js";
 import { sendGuidePhoto } from "../lib/guide-photo.js";
 import { lines } from "../lib/trip-plan.js";
+import { counted, filterBar, foldedPart, guidePhoto, openProblems, watchFilters } from "./admin-parts.js";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const EXTRAS = { caption: "Caption", label: "Name shown on the photo" };
@@ -13,15 +14,35 @@ const oneLine = (text) => text.replace(/\s+/g, " ").trim();
 
 export function showGuides(page, options) {
   const places = resolve("destinations");
-  const { waiting } = page.data.guides;
+  const { guides: { waiting }, settings } = page.data;
+  const hidden = settings.hiddenGuides ?? [];
+  const featured = settings.featuredGuides ?? resolve("featuredTrips");
+  const card = ([slug, place]) => {
+    const photos = (place.scenes?.length ?? 0) + (place.gallery?.length ?? 0);
+    const marks = [waiting[slug] && ["Waiting for review", " is-waiting"], hidden.includes(slug) && ["Hidden", " is-waiting"], featured.includes(slug) && ["On the home page", ""]].filter(Boolean);
+    return html`
+      <li data-kind="${place.region}">
+        <a href="#guide=${slug}">${guidePhoto(slug, "admin-guide-photo")}<strong>${place.name}</strong></a>
+        <span>${[place.budget && `$${place.budget.dollars} a day`, counted(photos, "photo"), counted(place.itinerary.stops.length, "stop")].filter(Boolean).join(" · ")}</span>
+        ${marks.length ? html`<span class="admin-marks">${marks.map(([text, look]) => html`<span class="booking-status${look}">${text}</span>`)}</span>` : ""}
+      </li>`;
+  };
   page.showTab("guides", html`
     <h2 class="admin-title" tabindex="-1">Guides</h2>
-    <p class="account-hint">Change a guide's text, costs and photos. Each change is reviewed on GitHub before visitors see it.</p>
-    <section class="portal-panel admin-wide" aria-label="Guides">
-      <ul class="admin-links">${Object.entries(places).map(([slug, place]) => html`<li><a href="#guide=${slug}">${place.name}</a>${waiting[slug] ? html`<span>Waiting for review</span>` : ""}</li>`)}</ul>
-    </section>
+    <p class="account-hint">Pick a guide to change its text, costs and photos. Each change is reviewed on GitHub before visitors see it. Which guides are listed is under <a href="#settings">Settings</a>.</p>
+    ${filterBar(resolve("regions").map(({ key, name }) => [key, name]), Object.values(places).map(({ region }) => region))}
+    <ul class="admin-guides">${Object.entries(places).map(card)}</ul>
   `, options);
+  watchFilters(page.view);
 }
+
+// What a closed part says about itself.
+const NOW = {
+  text: (field, value) => (value.length > 60 ? `${value.slice(0, 57).replace(/\W*\s\S*$/, "")}…` : value),
+  months: (field, value) => `${counted(value.filter((season) => season === 2).length, "best month")}`,
+  list: ({ one }, value) => (value.length ? counted(value.length, one) : "Empty"),
+};
+const nowIn = (name, field, value) => (name === "budget" ? `$${value.dollars} a day` : name === "itinerary" ? value.title : name === "advisory" ? `Level ${value.level}` : NOW[field.type]?.(field, value) ?? "");
 
 // Every input needs a name of its own, so a problem shows under the right one.
 let inputs = 0;
@@ -117,18 +138,15 @@ export function showGuide(page, slug, options) {
       </section>` : ""}
     <form class="plan-form" data-form="guide" data-keep>
       ${partsOf(guide).map(([name, field]) => html`
-        <details class="portal-panel guide-part">
-          <summary><h2>${titleOf(name)}</h2></summary>
+        ${foldedPart(titleOf(name), nowIn(name, field, guide[name] ?? []), html`
           ${field.type === "photo" || field.item?.type === "photo" ? html`<p>Only use your own photos, because the site says they are.</p>` : ""}
-          <div data-guide-part="${name}">${draw(field, guide[name] ?? [])}</div>
-        </details>`)}
+          <div data-guide-part="${name}">${draw(field, guide[name] ?? [])}</div>`)}`)}
       <button class="btn" type="submit">Save guide</button>
     </form>
   `, options);
 
   const form = page.view.querySelector('[data-form="guide"]');
-  // A problem in a closed part couldn't be seen, so those open first.
-  form.addEventListener("submit", () => form.querySelectorAll("details:has(:invalid)").forEach((details) => (details.open = true)), { capture: true });
+  openProblems(form);
   watchLists(page, form);
   watchPhotos(page, form, slug);
 

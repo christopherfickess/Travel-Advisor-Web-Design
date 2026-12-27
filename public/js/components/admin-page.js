@@ -1,17 +1,19 @@
 import { html, link, resolve } from "../core.js";
 import { callAccount } from "../lib/account-api.js";
+import { ago, countdown, stageOf } from "../lib/admin-data.js";
 import { tripDates } from "../lib/trip-plan.js";
 import { AccountView } from "./account-view.js";
 import { showClient, showClients, showSearch } from "./admin-clients.js";
 import { showGuide, showGuides } from "./admin-guides.js";
 import { showActivity, showCalendar, showOverview } from "./admin-overview.js";
+import { counted, emptyState, filterBar, guidePhoto, icon, progress, watchFilters } from "./admin-parts.js";
 import { replyMenu, showReplies, watchReplyMenu } from "./admin-replies.js";
 import { showSettings } from "./admin-settings.js";
 import { showNewTrip, showPreview, showTrip } from "./admin-trip.js";
 
 const TABS = [
   ["overview", "Overview"], ["requests", "Requests"], ["trips", "Trips"], ["clients", "Clients"], ["calendar", "Calendar"], ["replies", "Replies"],
-  ["guides", "Guides"], ["settings", "Site settings"], ["activity", "Activity"], ["search", "Search"],
+  ["guides", "Guides"], ["settings", "Settings"], ["activity", "Activity"], ["search", "Search"],
 ];
 const STATUS = { new: "New", planning: "Planning", closed: "Closed" };
 const readAddress = (value) => {
@@ -22,7 +24,8 @@ const readAddress = (value) => {
   }
 };
 const mailLink = (request, text) => `mailto:${encodeURIComponent(request.email)}?subject=${encodeURIComponent("Your trip request")}${text ? `&body=${encodeURIComponent(text)}` : ""}`;
-const day = (seconds) => new Date(seconds * 1000).toLocaleDateString("en-US", { dateStyle: "medium" });
+const STAGES = [["draft", "Drafts"], ["planning", "No dates yet"], ["upcoming", "Coming up"], ["travelling", "Travelling"], ["past", "Past"]];
+const START_WITH = 4; // guides offered while there are no trips
 
 // <gta-admin>
 // The admins' page. This file has the menu, the requests and the list of trips, and each other view has a file of its own.
@@ -51,7 +54,7 @@ export class AdminPage extends AccountView {
     const waiting = { requests: this.data.requests.filter(({ status }) => status === "new").length, trips: this.data.trips.filter((trip) => trip.waiting).length };
     this.show(html`
       <nav class="admin-tabs" aria-label="Admin">
-        ${TABS.map(([name, label]) => html`<a href="#${name}"${name === tab ? html` aria-current="page"` : ""}>${label}${waiting[name] ? html` <span class="admin-count">${waiting[name]}<span class="visually-hidden"> waiting</span></span>` : ""}</a>`)}
+        ${TABS.map(([name, label]) => html`<a href="#${name}"${name === tab ? html` aria-current="page"` : ""}>${icon(name)}<span>${label}</span>${waiting[name] ? html`<span class="admin-count">${waiting[name]}<span class="visually-hidden"> waiting</span></span>` : ""}</a>`)}
       </nav>
       ${view}
     `, options);
@@ -81,7 +84,9 @@ export class AdminPage extends AccountView {
     const id = /^\d+$/.test(value) ? value : undefined;
     if (name === "trip" && id) return showTrip(this, id, options);
     if (name === "preview" && id) return showPreview(this, id);
-    if (name === "new-trip") return showNewTrip(this, id);
+    if (name === "new-trip") return showNewTrip(this, { requestId: id });
+    if (name === "new-trip-for" && value) return showNewTrip(this, { email: readAddress(value) });
+    if (name === "new-trip-from" && value) return showNewTrip(this, { guide: value });
     if (name === "requests") return this.showRequests(options);
     if (name === "trips") return this.showTrips(options);
     if (name === "clients") return showClients(this, options);
@@ -112,12 +117,12 @@ export class AdminPage extends AccountView {
     const place = request.destination || "Somewhere, not sure yet";
     const rows = [["When", request.dates], ["Who's going", request.travellers], ["Budget per person", request.budget], ["Pace", request.pace], ["Would like more of", request.interests], ["Call", request.callTime], ["Time zone", request.timeZone], ["Account", request.account]].filter(([, value]) => value);
     return html`
-      <li class="portal-panel admin-card" data-request="${index}">
+      <li class="portal-panel admin-card" data-request="${index}" data-kind="${request.status}">
         <div class="admin-card-head">
           <h3>${request.name}: ${place}</h3>
           <span class="booking-status${request.status === "new" ? " is-waiting" : ""}">${STATUS[request.status]}</span>
         </div>
-        <p class="security-when">Sent ${day(request.createdAt)} from ${request.email}</p>
+        <p class="security-when">Sent ${ago(request.createdAt)} from ${request.email}</p>
         ${request.message ? html`<p class="trip-notes">${request.message}</p>` : ""}
         <dl class="account-details">${rows.map(([name, value]) => html`<div><dt>${name}</dt><dd>${value}</dd></div>`)}</dl>
         ${replyMenu(this.data)}
@@ -141,9 +146,17 @@ export class AdminPage extends AccountView {
     const { requests } = this.overview;
     this.showTab("requests", html`
       <h2 class="admin-title" tabindex="-1">Trip requests</h2>
-      <p class="account-hint">${requests.length ? "Everything sent with the contact form, newest first. Each one is deleted after 12 months." : "Nothing yet. What visitors send with the contact form shows up here from now on."}</p>
+      <p class="account-hint">Everything sent with the contact form, newest first. Each one is deleted after 12 months.</p>
+      ${requests.length ? "" : emptyState({
+        icon: "requests",
+        title: "No requests yet",
+        text: "When someone fills in the contact form, you get an email and the request shows up here. From it you can answer, or start their trip with everything they told you filled in.",
+        actions: html`<a class="btn btn-small" href="${link("#contact")}">See the contact form</a><a class="btn btn-small btn-ghost" href="#replies">Prepare your answers</a>`,
+      })}
+      ${filterBar(Object.entries(STATUS), requests.map(({ status }) => status))}
       <ul class="admin-list">${requests.map((request, index) => this.requestCard(request, index))}</ul>
     `, options);
+    watchFilters(this.view);
     requests.forEach((request, index) => {
       const { id, status } = request;
       const card = this.view.querySelector(`[data-request="${index}"]`);
@@ -167,17 +180,27 @@ export class AdminPage extends AccountView {
         <h2 class="admin-title" tabindex="-1">Trips</h2>
         <a class="btn btn-small" href="#new-trip">New trip</a>
       </div>
-      ${trips.length ? "" : html`<p class="account-hint">No trips yet. Start one here, or from a request.</p>`}
+      ${trips.length ? "" : html`
+        ${emptyState({ icon: "trips", title: "No trips yet", text: "A trip holds the plan for each day, the bookings and a to-do list. You write it as a draft, and share it with the client when it is ready.", actions: html`<a class="btn btn-small" href="#new-trip">Start with an empty trip</a>` })}
+        <h3 class="admin-subtitle">Or start from a guide's sample plan</h3>
+        <ul class="admin-guides">${resolve("destinationOrder").slice(0, START_WITH).map((slug) => html`<li><a href="#new-trip-from=${slug}">${guidePhoto(slug, "admin-guide-photo")}<strong>${places[slug].name}</strong></a><span>${places[slug].itinerary.title}</span></li>`)}</ul>`}
+      ${filterBar(STAGES, trips.map((trip) => stageOf(trip)))}
       <ul class="admin-list">
         ${trips.map(
           (trip) => html`
-            <li class="portal-panel admin-card">
-              <div class="admin-card-head">
-                <h3><a href="#trip=${trip.id}">${trip.title}</a></h3>
-                <span class="booking-status${trip.shared ? "" : " is-waiting"}">${trip.shared ? "Shared" : "Draft"}</span>
+            <li class="portal-panel admin-card admin-trip" data-kind="${stageOf(trip)}">
+              ${guidePhoto(trip.guide)}
+              <div>
+                <div class="admin-card-head">
+                  <h3><a href="#trip=${trip.id}">${trip.title}</a></h3>
+                  <span class="booking-status${trip.shared ? "" : " is-waiting"}">${trip.shared ? "Shared" : "Draft"}</span>
+                </div>
+                <p class="security-when">${[trip.clientName || "No client yet", trip.startDate ? tripDates(trip.startDate, trip.days) : "No dates yet", trip.days && counted(trip.days, "day")].filter(Boolean).join(" · ")}</p>
+                ${trip.startDate ? html`<p class="admin-countdown">${countdown(trip)}</p>` : ""}
+                ${trip.waiting ? html`<p class="security-what">New message from the client</p>` : ""}
+                ${progress("Bookings confirmed", trip.bookings - trip.openBookings, trip.bookings)}
+                ${progress("To-dos ticked by the client", trip.tasksDone, trip.tasks)}
               </div>
-              <p class="security-when">${[trip.clientName || "No client yet", places[trip.guide]?.name, trip.startDate && `from ${tripDates(trip.startDate, 1)}`].filter(Boolean).join(" · ")}</p>
-              ${trip.waiting ? html`<p class="security-what">New message from the client</p>` : ""}
             </li>`
         )}
       </ul>
@@ -189,6 +212,7 @@ export class AdminPage extends AccountView {
           </section>`
         : ""}
     `, options);
+    watchFilters(this.view);
     templates.forEach(({ id }, index) =>
       this.onClick(`delete-template-${index}`, async () => {
         await callAccount("/admin/templates/delete", { id });

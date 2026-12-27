@@ -12,7 +12,7 @@ const ACCOUNT = `(SELECT name FROM users WHERE id = ${CLIENT}) AS account`;
 
 export async function listClientTrips(env) {
   const { results } = await env.DB.prepare(
-    `SELECT ${COLUMNS}, ${ACCOUNT}, json_array_length(plan, '$.days') AS days, (SELECT COUNT(*) FROM json_each(plan, '$.bookings') WHERE json_extract(value, '$.status') = 'waiting') AS openBookings, (SELECT from_advisor FROM trip_messages WHERE trip_id = client_trips.id ORDER BY trip_messages.id DESC LIMIT 1) = 0 AS waiting FROM client_trips ORDER BY updated_at DESC, id DESC`
+    `SELECT ${COLUMNS}, ${ACCOUNT}, json_array_length(plan, '$.days') AS days, json_array_length(plan, '$.bookings') AS bookings, json_array_length(plan, '$.checklist') AS tasks, json_array_length(done) AS tasksDone, (SELECT COUNT(*) FROM json_each(plan, '$.bookings') WHERE json_extract(value, '$.status') = 'waiting') AS openBookings, (SELECT from_advisor FROM trip_messages WHERE trip_id = client_trips.id ORDER BY trip_messages.id DESC LIMIT 1) = 0 AS waiting FROM client_trips ORDER BY updated_at DESC, id DESC`
   ).all();
   return results.map((trip) => ({ ...trip, shared: Boolean(trip.shared), waiting: Boolean(trip.waiting) }));
 }

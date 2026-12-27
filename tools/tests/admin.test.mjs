@@ -334,7 +334,7 @@ test("copies and templates leave out the client, the dates and the codes", async
   await answer(await post("/admin/templates/save", { id, name: "Paris week" }, "owner"));
   const { templates, trips } = await answer(await get("/admin", "owner"));
   assert.deepEqual([templates[0].name, templates[0].guide, templates[0].plan], ["Paris week", "paris", copied.plan]);
-  assert.deepEqual([trips[0].days, trips[0].openBookings], [1, 1]);
+  assert.deepEqual([trips[0].days, trips[0].openBookings, trips[0].bookings, trips[0].tasks, trips[0].tasksDone], [1, 1, 1, 2, 0]);
   await answer(await post("/admin/templates/delete", { id: templates[0].id }, "owner"));
   await answer(await post("/admin/templates/save", { id: 999, name: "Gone" }, "owner"), 404);
 });
@@ -349,6 +349,31 @@ test("saved replies can be added, changed and deleted", async () => {
   assert.equal((await answer(await post("/admin/replies/save", { name: "", text: "Hi" }, "owner"), 400)).field, "name");
   await answer(await post("/admin/replies/delete", { id }, "owner"));
   await answer(await post("/admin/replies/save", { id, name: "Gone", text: "Hi" }, "owner"), 404);
+});
+
+test("reminders are shared, go with their trip, and leave 30 days after they are done", async () => {
+  await makeAdmin();
+  const { id: tripId } = await answer(await post("/admin/trips/create", trip(), "owner"));
+  const add = (body) => post("/admin/reminders/add", body, "owner");
+  const list = async () => (await answer(await get("/admin", "owner"))).reminders;
+  await answer(await add({ text: "Later" }));
+  await answer(await add({ text: "Call the hotel", day: "2027-06-01", trip: tripId }));
+  const [first, second] = await list();
+  assert.deepEqual([first.text, first.day, first.trip, first.title, first.done, second.text], ["Call the hotel", "2027-06-01", tripId, "A week in Paris", false, "Later"]);
+  assert.equal((await answer(await add({ text: "" }), 400)).field, "text");
+  assert.equal((await answer(await add({ text: "x", day: "2027-02-30" }), 400)).field, "day");
+  await answer(await add({ text: "x", trip: 999 }), 404);
+  await answer(await post("/admin/reminders/tick", { id: second.id, done: true }, "owner"));
+  assert.equal((await list())[1].done, true);
+  await run("UPDATE reminders SET done_at = 1 WHERE id = ?", second.id);
+  assert.equal((await list()).length, 1);
+  await answer(await post("/admin/reminders/tick", { id: 999, done: true }, "owner"), 404);
+  await answer(await post("/admin/trips/delete", { id: tripId }, "owner"));
+  assert.deepEqual(await list(), []);
+  await answer(await add({ text: "Mine" }));
+  await answer(await post("/admin/reminders/delete", { id: (await list())[0].id }, "owner"));
+  assert.deepEqual(await list(), []);
+  assert.ok((await activity()).some(([, action]) => action === "reminder-done"));
 });
 
 test("guide edits wait for a review, can be dropped, and wrong ones are refused", async () => {

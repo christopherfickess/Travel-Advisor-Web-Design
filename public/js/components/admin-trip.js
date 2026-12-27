@@ -1,6 +1,7 @@
 // The admin page's views of one trip: starting it, editing it, and seeing it as the client does.
 import { html, resolve } from "../core.js";
 import { callAccount } from "../lib/account-api.js";
+import { clientsOf } from "../lib/admin-data.js";
 import { draftFromGuide, lines, messageView, stopsAsText, stopsFromText, tripView } from "../lib/trip-plan.js";
 import { replyMenu, watchReplyMenu } from "./admin-replies.js";
 import { messageList, tripPortal, watchPortal } from "./client-portal.js";
@@ -31,14 +32,15 @@ function basics(trip, { photoLabel }) {
 const typedBasics = ({ title, clientName, clientEmail, startDate, travellers, guide }) =>
   ({ title: title.value, clientName: clientName.value, clientEmail: clientEmail.value, startDate: startDate.value, travellers: travellers.value, guide: guide.value });
 
-// requestId is the contact form request it starts from, if there is one.
-export function showNewTrip(page, requestId) {
+// It can start from a contact form request, for a client (by email address), or from a guide.
+export function showNewTrip(page, { requestId, email, guide: chosen }) {
   const places = resolve("destinations");
   const { templates } = page.data;
   const request = page.data.requests.find(({ id }) => id === Number(requestId));
+  const client = email && clientsOf(page.data).find((other) => other.email === email);
   const wanted = request?.destination.toLowerCase() ?? "";
-  const guide = Object.keys(places).find((slug) => wanted.includes(places[slug].name.toLowerCase())) ?? "";
-  const trip = { title: request?.destination ?? "", clientName: request?.name ?? "", clientEmail: request?.email ?? "", startDate: "", travellers: request?.travellers ?? "", guide };
+  const guide = Object.keys(places).find((slug) => slug === chosen || wanted.includes(places[slug].name.toLowerCase())) ?? "";
+  const trip = { title: request?.destination ?? places[guide]?.itinerary.title ?? "", clientName: (request ?? client)?.name ?? "", clientEmail: (request ?? client)?.email ?? "", startDate: "", travellers: request?.travellers ?? "", guide };
   page.showTab(requestId ? "requests" : "trips", html`
     <section class="portal-panel" aria-labelledby="new-title">
       <h2 id="new-title" tabindex="-1">New trip</h2>

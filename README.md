@@ -321,12 +321,16 @@ trips and shares them with clients, and changes the site's settings.
 - **Trips** start empty, or from a guide's sample plan. A trip belongs to the account that sent
   the request. Without one, it belongs to whoever confirms the client's email address. Clients only
   see it after **Share with the client**.
-- **Overview** lists new requests, messages to answer, calls in the next week, trips about to start and
-  changes waiting for review. **Calendar** has the same calls, and the first and last day of each trip.
+- **Overview** has the numbers, everything that needs someone (new requests, messages to answer, reminders due,
+  calls in the next week, trips about to start, changes waiting for review), the next departures, and a list
+  of first steps until each has been done once. **Calendar** has the calls, reminders and days of each trip.
+- **Reminders** are shared by all admins and can have a day and a trip. One about a trip goes with the
+  trip, and a finished one after 30 days.
 - **Clients** are everyone with a request or a trip, told apart by email address. Notes on a client are only
   for admins, and go with the client's last request and trip, or with their account.
 - **Templates and replies.** A trip can be copied or saved as a template, without the client, the dates and
   the confirmation codes. `{name}` in a saved reply becomes the client's first name.
+  The ready-made replies to start from are in `js/components/admin-replies.js`.
 - **Activity** lists what admins changed, for 12 months. It stores ids and no client names.
 - **Search** looks through the newest 500 requests and every trip, and downloads them as spreadsheets (CSV).
 - **Guides.** The text, costs and photos of a guide are changed here and reviewed like the settings below.

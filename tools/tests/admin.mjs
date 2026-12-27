@@ -115,6 +115,17 @@ try {
     await gwen.page.goto(`${BASE}/account/`);
     await gwen.page.click("text=Admin page");
     await gwen.heading("Overview");
+    // With nothing in them yet, the tabs say what they are for and what to do first.
+    for (const [tab, text] of [["overview", "All caught up"], ["requests", "No requests yet"], ["trips", "No trips yet"], ["clients", "No clients yet"], ["calendar", "Nothing is planned"], ["replies", "Ready-made replies"], ["guides", "Paris"]]) {
+      await gwen.page.goto(`${BASE}/admin/#${tab}`);
+      await gwen.page.locator("main", { hasText: text }).waitFor();
+      await accessible(gwen.page);
+      await noSidewaysScroll(gwen.page);
+      await shot(gwen.page, `empty-${tab}-phone`, { width: 390 });
+    }
+    await gwen.page.goto(`${BASE}/admin/#new-trip-from=barcelona`);
+    await gwen.heading("New trip");
+    assert.equal(await gwen.page.inputValue("[name=guide]"), "barcelona");
     await pat.page.goto(`${BASE}/account/`);
     await pat.heading("Hello, Pat");
     assert.equal(await pat.page.locator("text=Admin page").count(), 0);
@@ -243,6 +254,8 @@ try {
     const look = async (name) => { await accessible(page); await noSidewaysScroll(page); await shot(page, name); await shot(page, `${name}-phone`, { width: 390 }); };
     await gwen.newAddress();
     await page.goto(`${BASE}/admin/#replies`);
+    await page.click("[data-action=starter-1]");
+    await page.locator(".admin-card h3", { hasText: "Ask for more details" }).waitFor();
     await page.fill("[data-form=new-reply] [name=name]", "First answer");
     await page.fill("[data-form=new-reply] [name=text]", "Hi {name}, thanks & talk soon.");
     await page.click("[data-form=new-reply] [type=submit]");
@@ -276,7 +289,15 @@ try {
     await gwen.newAddress();
     await page.goto(`${BASE}/admin/#clients`);
     await look("clients");
-    await page.click(".admin-links a");
+    await page.fill("[data-find]", "zzz");
+    assert.equal(await page.locator(".admin-client:visible").count(), 0);
+    await page.fill("[data-find]", "lee");
+    await page.click(".admin-client h3 a");
+    await heading("Pat Lee");
+    await page.click("text=New trip for them");
+    await heading("New trip");
+    assert.equal(await page.inputValue("[name=clientEmail]"), "pat@example.com");
+    await page.goBack();
     await heading("Pat Lee");
     await page.fill("[data-form=notes] [name=text]", "Prefers trains.");
     await page.click("[data-form=notes] [type=submit]");
@@ -285,10 +306,20 @@ try {
     await page.locator(".message", { hasText: "Could day two start later?" }).waitFor();
     await look("client");
 
+    await page.goto(`${BASE}/admin/#reminders`);
+    await page.fill("[data-form=reminder] [name=text]", "Check the <b>hotel</b>");
+    await page.fill("[data-form=reminder] [name=day]", "2027-06-10");
+    await page.selectOption("[data-form=reminder] [name=trip]", tripId);
+    await page.click("[data-form=reminder] [type=submit]");
+    await status("Reminder added");
+    await page.goto(`${BASE}/admin/#trips`);
+    await page.click("[data-filter=upcoming]");
+    assert.equal(await page.locator(".admin-trip:visible").count(), 1);
     await page.goto(`${BASE}/admin/#calendar=2027-06`);
     await heading("June 2027");
     const starts = page.locator(".calendar li", { hasText: "Leaves: A slow week in Paris (Pat Lee)" });
     assert.match(await starts.textContent(), /Sat\s*12/);
+    await page.locator(".calendar li", { hasText: "Check the <b>hotel</b>" }).waitFor();
     await look("calendar");
     await page.click("text=Later");
     await heading("July 2027");
@@ -304,19 +335,23 @@ try {
 
     await page.goto(`${BASE}/admin/#activity`);
     await heading("Activity");
-    const log = await page.textContent(".admin-log");
+    const log = await page.textContent(".admin-day");
     for (const text of ["Downloaded a spreadsheet", "Changed the notes on a client", "Shared the trip A slow week in Paris", "An admin was added on GitHub"]) assert.ok(log.includes(text), text);
     await look("activity");
     await page.goto(`${BASE}/admin/#overview`);
     await heading("Overview");
     await look("overview");
+    await page.check("[data-tick]");
+    await status("Done.");
+    await page.click("[data-action=delete-reminder-0]");
+    await status("Reminder deleted");
     ok("clients with notes, templates, copies, replies, the calendar, search, spreadsheets and the activity list work");
   }
   {
     const { page, status, heading } = gwen;
     await gwen.newAddress();
     await page.goto(`${BASE}/admin/#guides`);
-    await page.click(".admin-links a:text-is(\"Paris\")");
+    await page.click(".admin-guides a:has-text(\"Paris\")");
     await heading("Guide: Paris");
     await page.click("[data-form=guide] > [type=submit]");
     await status("Nothing is different");
@@ -376,6 +411,9 @@ try {
     await page.click("[data-form=settings] > [type=submit]");
     await status("Settings saved");
     assert.match(await (await fetch(`${BASE}/api/site.js`)).text(), /\(\{\}\);/);
+    const openParts = () => page.locator(".guide-part").evaluateAll((parts) => parts.forEach((part) => (part.open = true)));
+    await openParts();
+    await accessible(page);
     await page.fill("[name=headline]", "Small trips, <i>planned well</i>.");
     await page.fill("[name=notice]", "Closed January 1 to 5.");
     await page.fill("[name=longTripFee]", "450");
@@ -403,6 +441,7 @@ try {
     await heading("Site settings");
     assert.equal(await page.locator("text=Waiting for review").count(), 0);
     // A second change can be dropped, and the notice stays.
+    await openParts();
     await page.fill("[name=headline]", "Never mind");
     await page.click("[data-form=settings] > [type=submit]");
     await heading("Waiting for review");
