@@ -134,7 +134,7 @@ public/                       the site's source
 worker/contact.js             server code: emails the contact form
 worker/rates.js               server code: daily exchange rates
 worker/account/               server code: customer accounts
-worker/admin/                 server code: requests, planned trips and site settings
+worker/admin/                 server code: everything on the admin page
 migrations/                   the accounts database, one file per change
 wrangler.jsonc                Cloudflare settings: address, email sender, rate limit
 .github/workflows/            deploy.yml deploys main, quality.yml checks pull requests, admins.yml and settings.yml serve the admin page
@@ -226,7 +226,7 @@ as a custom tag that reads its content by path via `data-from`:
 | `<gta-portal-preview>` | `PortalPreview` | a few of its bookings, on the home page |
 | `<gta-account>` | `AccountPage` | sign up, sign in, backup codes, profile photo, saved trips and past requests |
 | `<gta-trip>` | `TripPage` | a trip an admin planned, as its client sees it. Draws the same page as `ClientPortal` |
-| `<gta-admin>` | `AdminPage` | the admins' page, with `admin-trip.js` and `admin-settings.js` |
+| `<gta-admin>` | `AdminPage` | the admins' page, with one `admin-*.js` file for each kind of view |
 | `<gta-save-trip>` | `SaveTrip` | the "Save this trip" button on a guide |
 | `<gta-security>` | `SecuritySettings` | password, passkeys, signed-in devices, authenticator app, backup codes, data. Shares `AccountView` with `AccountPage` |
 
@@ -321,9 +321,21 @@ trips and shares them with clients, and changes the site's settings.
 - **Trips** start empty, or from a guide's sample plan. A trip belongs to the account that sent
   the request. Without one, it belongs to whoever confirms the client's email address. Clients only
   see it after **Share with the client**.
+- **Overview** lists new requests, messages to answer, calls in the next week, trips about to start and
+  changes waiting for review. **Calendar** has the same calls, and the first and last day of each trip.
+- **Clients** are everyone with a request or a trip, told apart by email address. Notes on a client are only
+  for admins, and go with the client's last request and trip, or with their account.
+- **Templates and replies.** A trip can be copied or saved as a template, without the client, the dates and
+  the confirmation codes. `{name}` in a saved reply becomes the client's first name.
+- **Activity** lists what admins changed, for 12 months. It stores ids and no client names.
+- **Search** looks through the newest 500 requests and every trip, and downloads them as spreadsheets (CSV).
+- **Guides.** The text, costs and photos of a guide are changed here and reviewed like the settings below.
+  `js/lib/guide-fields.js` says what can be changed. Merged changes are in `js/guide-edits.js` and win over
+  `js/destinations.js` and `js/travel-info.js`. New photos are resized in the browser, wait in the database,
+  and are part of the pull request, together with the pages the build writes.
 - **Site settings.** Pausing new trips and the notice work at once. The rest (the example fees, which
   guides are listed, the home page's headline and introduction, the about text, what is included, and
-  the questions) becomes a pull request first. The [Site settings workflow](https://github.com/christopherfickess/Travel-Advisor-Web-Design/actions/workflows/settings.yml)
+  the questions) becomes a pull request first. The [Admin page changes workflow](https://github.com/christopherfickess/Travel-Advisor-Web-Design/actions/workflows/settings.yml)
   looks for saved changes every 15 minutes, though GitHub can be late, and asks the repository's owner
   for a review. Merging deploys the change, and closing the pull request rejects it. Saving again replaces an open one.
   - **Set up once:** turn on **Allow GitHub Actions to create and approve pull requests** in the

@@ -165,7 +165,7 @@ export async function deleteAccount(request, env) {
   const cookie = await endSession(request, env);
   await env.DB.batch([
     env.DB.prepare("DELETE FROM challenges WHERE user_id = ?").bind(session.user_id),
-    deletePlanning(env, session.user_id),
+    ...deletePlanning(env, session.user_id),
     env.DB.prepare("DELETE FROM users WHERE id = ?").bind(session.user_id),
   ]);
   return json({ ok: true }, { cookies: [cookie] });

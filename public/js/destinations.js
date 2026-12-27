@@ -2,6 +2,9 @@
 // (destinations/<key>/). tools/build-guides.mjs writes one page per entry,
 // and the guide components render everything below.
 //
+// The admin page can change most of this. Its changes are in guide-edits.js and win over
+// what is written here, so look there first when an edit here doesn't show.
+//
 // seasons: 12 values, January first. 2 = best, 1 = good, 0 = off-season.
 // accent / accentInk: the city's colour and the text colour that reads on it.
 // Photos (all optional; see js/lib/photo.js for the file naming):

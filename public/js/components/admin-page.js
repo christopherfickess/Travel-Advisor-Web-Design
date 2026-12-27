@@ -2,15 +2,30 @@ import { html, link, resolve } from "../core.js";
 import { callAccount } from "../lib/account-api.js";
 import { tripDates } from "../lib/trip-plan.js";
 import { AccountView } from "./account-view.js";
+import { showClient, showClients, showSearch } from "./admin-clients.js";
+import { showGuide, showGuides } from "./admin-guides.js";
+import { showActivity, showCalendar, showOverview } from "./admin-overview.js";
+import { replyMenu, showReplies, watchReplyMenu } from "./admin-replies.js";
 import { showSettings } from "./admin-settings.js";
 import { showNewTrip, showPreview, showTrip } from "./admin-trip.js";
 
-const TABS = [["requests", "Requests"], ["trips", "Trips"], ["settings", "Site settings"]];
+const TABS = [
+  ["overview", "Overview"], ["requests", "Requests"], ["trips", "Trips"], ["clients", "Clients"], ["calendar", "Calendar"], ["replies", "Replies"],
+  ["guides", "Guides"], ["settings", "Site settings"], ["activity", "Activity"], ["search", "Search"],
+];
 const STATUS = { new: "New", planning: "Planning", closed: "Closed" };
+const readAddress = (value) => {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return "";
+  }
+};
+const mailLink = (request, text) => `mailto:${encodeURIComponent(request.email)}?subject=${encodeURIComponent("Your trip request")}${text ? `&body=${encodeURIComponent(text)}` : ""}`;
 const day = (seconds) => new Date(seconds * 1000).toLocaleDateString("en-US", { dateStyle: "medium" });
 
 // <gta-admin>
-// The admins' page: trip requests, the trips they plan, and the site's settings.
+// The admins' page. This file has the menu, the requests and the list of trips, and each other view has a file of its own.
 // Which view shows is in the address after the #. The server checks who is
 // asking every time (worker/admin/access.js), so nothing here has to be secret.
 export class AdminPage extends AccountView {
@@ -62,13 +77,23 @@ export class AdminPage extends AccountView {
       return this.showClosed("signed-out");
     }
     if (this.overview.state !== "ok") return this.showClosed(this.overview.state);
-    const [, name, id] = window.location.hash.match(/^#([a-z-]+)(?:=(\d+))?$/) || [];
+    const [, name, value] = window.location.hash.match(/^#([a-z-]+)(?:=(.+))?$/) || [];
+    const id = /^\d+$/.test(value) ? value : undefined;
     if (name === "trip" && id) return showTrip(this, id, options);
     if (name === "preview" && id) return showPreview(this, id);
     if (name === "new-trip") return showNewTrip(this, id);
+    if (name === "requests") return this.showRequests(options);
     if (name === "trips") return this.showTrips(options);
+    if (name === "clients") return showClients(this, options);
+    if (name === "client" && value) return showClient(this, readAddress(value), options);
+    if (name === "calendar") return showCalendar(this, value, options);
+    if (name === "replies") return showReplies(this, options);
+    if (name === "guides") return showGuides(this, options);
+    if (name === "guide" && value) return showGuide(this, value, options);
     if (name === "settings") return showSettings(this, options);
-    return this.showRequests(options);
+    if (name === "activity") return showActivity(this, options);
+    if (name === "search") return showSearch(this, options);
+    return showOverview(this, options);
   }
 
   // Only an admin gets this page at all (worker/admin/access.js), so these are the two ways it can still be closed.
@@ -87,7 +112,7 @@ export class AdminPage extends AccountView {
     const place = request.destination || "Somewhere, not sure yet";
     const rows = [["When", request.dates], ["Who's going", request.travellers], ["Budget per person", request.budget], ["Pace", request.pace], ["Would like more of", request.interests], ["Call", request.callTime], ["Time zone", request.timeZone], ["Account", request.account]].filter(([, value]) => value);
     return html`
-      <li class="portal-panel admin-card">
+      <li class="portal-panel admin-card" data-request="${index}">
         <div class="admin-card-head">
           <h3>${request.name}: ${place}</h3>
           <span class="booking-status${request.status === "new" ? " is-waiting" : ""}">${STATUS[request.status]}</span>
@@ -95,9 +120,11 @@ export class AdminPage extends AccountView {
         <p class="security-when">Sent ${day(request.createdAt)} from ${request.email}</p>
         ${request.message ? html`<p class="trip-notes">${request.message}</p>` : ""}
         <dl class="account-details">${rows.map(([name, value]) => html`<div><dt>${name}</dt><dd>${value}</dd></div>`)}</dl>
+        ${replyMenu(this.data)}
         <div class="account-actions">
           <a class="btn btn-small" href="#new-trip=${request.id}">Plan this trip</a>
-          <a class="btn btn-small btn-ghost" href="mailto:${encodeURIComponent(request.email)}?subject=${encodeURIComponent("Your trip request")}">Reply by email</a>
+          <a class="btn btn-small btn-ghost" data-mail href="${mailLink(request)}">Reply by email</a>
+          <a class="btn btn-small btn-ghost" href="#client=${encodeURIComponent(request.email.toLowerCase())}">Client<span class="visually-hidden"> ${request.name}</span></a>
           <button class="btn btn-small btn-ghost" type="button" data-action="mark-${index}">${request.status === "closed" ? "Reopen" : "Close"}<span class="visually-hidden"> the request from ${request.name}</span></button>
         </div>
         <details>
@@ -117,7 +144,10 @@ export class AdminPage extends AccountView {
       <p class="account-hint">${requests.length ? "Everything sent with the contact form, newest first. Each one is deleted after 12 months." : "Nothing yet. What visitors send with the contact form shows up here from now on."}</p>
       <ul class="admin-list">${requests.map((request, index) => this.requestCard(request, index))}</ul>
     `, options);
-    requests.forEach(({ id, status }, index) => {
+    requests.forEach((request, index) => {
+      const { id, status } = request;
+      const card = this.view.querySelector(`[data-request="${index}"]`);
+      watchReplyMenu(card, this.data, request.name, (text) => (card.querySelector("[data-mail]").href = mailLink(request, text)));
       this.onClick(`mark-${index}`, async () => {
         await callAccount("/admin/requests/mark", { id, status: status === "closed" ? "new" : "closed" });
         await this.go("#requests", status === "closed" ? "Request reopened." : "Request closed. It is at the end of the list.");
@@ -130,7 +160,7 @@ export class AdminPage extends AccountView {
   }
 
   showTrips(options) {
-    const { trips } = this.overview;
+    const { trips, templates } = this.overview;
     const places = resolve("destinations");
     this.showTab("trips", html`
       <div class="admin-card-head">
@@ -151,6 +181,18 @@ export class AdminPage extends AccountView {
             </li>`
         )}
       </ul>
+      ${templates.length
+        ? html`<section class="portal-panel admin-wide" aria-labelledby="templates-title">
+            <h2 id="templates-title">Templates</h2>
+            <p>Plans to start a new trip from. To change one, make a trip from it and save that as a template.</p>
+            <ul class="admin-links">${templates.map(({ name, plan }, index) => html`<li><span>${name}, ${plan.days.length} ${plan.days.length === 1 ? "day" : "days"}</span><button class="btn btn-small btn-ghost" type="button" data-action="delete-template-${index}">Delete<span class="visually-hidden"> ${name}</span></button></li>`)}</ul>
+          </section>`
+        : ""}
     `, options);
+    templates.forEach(({ id }, index) =>
+      this.onClick(`delete-template-${index}`, async () => {
+        await callAccount("/admin/templates/delete", { id });
+        await this.go("#trips", "Template deleted.");
+      }));
   }
 }

@@ -2,7 +2,8 @@
 // leaves out the location and camera details stored in the original.
 const SIZE = 256;
 
-export async function squarePhoto(file) {
+// Opens a photo from any phone or computer as something a canvas can draw. Also used for the guides' photos.
+export async function openPhoto(file) {
   let bytes;
   try {
     // Phones hand over photos from the cloud before they are downloaded, which can fail here.
@@ -11,14 +12,17 @@ export async function squarePhoto(file) {
     throw new Error("Your phone couldn't hand over that photo. If it is stored in the cloud, download it first, or pick another one.");
   }
   const photo = new Blob([bytes], { type: file.type });
-  let image;
   try {
     // A phone can run out of memory unpacking a very large photo. An <img> can unpack it smaller.
-    image = await createImageBitmap(photo).catch(() => loadImage(photo));
+    return await createImageBitmap(photo).catch(() => loadImage(photo));
   } catch {
     if (!isHeic(bytes)) throw new Error("That file couldn't be opened as a photo. Try a JPEG or PNG.");
-    image = await openHeic(bytes);
+    return openHeic(bytes);
   }
+}
+
+export async function squarePhoto(file) {
+  const image = await openPhoto(file);
   const { width, height } = image;
   const side = Math.min(width, height);
   const canvas = document.createElement("canvas");

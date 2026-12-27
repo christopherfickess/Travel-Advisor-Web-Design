@@ -25,7 +25,9 @@ const change = {
 }[action];
 if (!change) fail("Choose add or remove.");
 
-const { status, stdout } = spawnSync(process.execPath, [wrangler, "d1", "execute", "DB", "--json", "--yes", ...where, "--command", `${change}; SELECT ${user} IS NOT NULL AS found, (SELECT COUNT(*) FROM admins) AS count`], { encoding: "utf8" });
+const note = `INSERT INTO admin_activity (action, subject, created_at) SELECT 'admin-${action === "add" ? "added" : "removed"}', '', unixepoch() WHERE ${user} IS NOT NULL`;
+
+const { status, stdout } = spawnSync(process.execPath, [wrangler, "d1", "execute", "DB", "--json", "--yes", ...where, "--command", `${change}; ${note}; SELECT ${user} IS NOT NULL AS found, (SELECT COUNT(*) FROM admins) AS count`], { encoding: "utf8" });
 // Its own output repeats the command, so it isn't shown.
 if (status !== 0) fail("The database couldn't be changed. Check that the site has been deployed and that the Cloudflare token works.");
 const [{ found, count }] = JSON.parse(stdout).at(-1).results;

@@ -57,7 +57,7 @@ beforeEach(async () => {
     CONTACT_EMAIL: { send: async (email) => ownerEmails.push(email) }, CONTACT_TO: "inbox@example.com", CONTACT_FROM: "travel@example.com",
     RESEND_API_KEY: "test", RESEND_URL: "https://resend.example/", ACCOUNT_FROM: "account@example.com",
   };
-  for (const table of ["users", "inquiries", "client_trips", "site_settings", "email_sends"]) await run(`DELETE FROM ${table}`);
+  for (const table of ["users", "inquiries", "client_trips", "site_settings", "email_sends", "admin_activity", "client_notes", "trip_templates", "saved_replies", "guide_edits", "guide_photos"]) await run(`DELETE FROM ${table}`);
   for (const name of ["owner", "pat", "eve"]) {
     await run("INSERT INTO users (id, name, created_at) VALUES (?1, ?1, 1)", name);
     await run("INSERT INTO profiles (user_id, email, confirmed_at) VALUES (?, ?, ?)", name, `${name}@example.com`, name === "eve" ? null : 1);
@@ -71,7 +71,7 @@ beforeEach(async () => {
 
 test("to anyone but an admin, every admin action and the page itself don't exist", async () => {
   await makeAdmin();
-  assert.ok(PROTECTED_PATHS.length >= 9);
+  assert.ok(PROTECTED_PATHS.length >= 20);
   for (const who of ["nobody", "eve"]) {
     for (const name of ["GET /api/account/admin", ...PROTECTED_PATHS]) {
       const [method, path] = name.split(" ");
@@ -282,4 +282,100 @@ test("a client's download has their trips and requests, and deleting the account
   const { requests, trips } = await answer(await get("/admin", "owner"));
   assert.deepEqual([requests, trips], [[], []]);
   assert.equal((await env.DB.prepare("SELECT COUNT(*) AS count FROM trip_messages").first()).count, 0);
+});
+
+const activity = async () => (await answer(await get("/admin/activity", "owner"))).activity.map(({ who, action, title }) => [who, action, title]);
+
+test("the activity list says who did what, and keeps no names of deleted things", async () => {
+  await makeAdmin();
+  await contact({});
+  const [{ id: request }] = (await answer(await get("/admin", "owner"))).requests;
+  await answer(await post("/admin/requests/mark", { id: request, status: "closed" }, "owner"));
+  const { id } = await answer(await post("/admin/trips/create", trip(), "owner"));
+  await answer(await post("/admin/trips/share", { id, shared: true }, "owner"));
+  await answer(await post("/admin/trips/create", trip({ title: " " }), "owner"), 400);
+  await answer(await get(`/admin/trip?id=${id}`, "owner"));
+  assert.deepEqual(await activity(), [["owner", "trip-shared", "A week in Paris"], ["owner", "trip-created", "A week in Paris"], ["owner", "request-closed", "Pat Lee"]]);
+  await answer(await post("/admin/trips/delete", { id }, "owner"));
+  await answer(await post("/admin/requests/delete", { id: request }, "owner"));
+  assert.ok((await activity()).every(([, , title]) => title === null));
+  const { results } = await env.DB.prepare("SELECT * FROM admin_activity").all();
+  assert.ok(!/Pat|Paris/.test(JSON.stringify(results)));
+});
+
+test("notes on a client are private, and go with the client", async () => {
+  await makeAdmin();
+  await answer(await post("/admin/clients/notes", { email: "pat@example.com", text: "Too early", version: 0 }, "owner"), 409);
+  const { id } = await answer(await post("/admin/trips/create", trip({ clientEmail: "Pat@Example.com" }), "owner"));
+  await answer(await post("/admin/clients/notes", { email: "Pat@example.com", text: "Likes\r\nslow days", version: 0 }, "owner"));
+  await answer(await post("/admin/clients/notes", { email: "pat@example.com", text: "Old copy", version: 0 }, "owner"), 409);
+  await answer(await post("/admin/trips/share", { id, shared: true }, "owner"));
+  await answer(await post("/planned/message", { id, text: "Hello" }, "pat"));
+  const client = await answer(await get("/admin/client?email=PAT%40example.com", "owner"));
+  assert.deepEqual([client.notes, client.messages[0].text, client.messages[0].fromAdvisor], [{ text: "Likes\nslow days", version: 1 }, "Hello", false]);
+  assert.ok(!JSON.stringify([await answer(await get("/data", "pat")), await answer(await get(`/planned?id=${id}`, "pat"))]).includes("slow days"));
+  const count = async () => (await env.DB.prepare("SELECT COUNT(*) AS count FROM client_notes").first()).count;
+  await answer(await post("/delete", {}, "pat"));
+  assert.equal(await count(), 0);
+  const again = await answer(await post("/admin/trips/create", trip({ clientEmail: "lee@example.com" }), "owner"));
+  await answer(await post("/admin/clients/notes", { email: "lee@example.com", text: "x", version: 0 }, "owner"));
+  await answer(await post("/admin/trips/delete", { id: again.id }, "owner"));
+  await answer(await get("/admin", "owner"));
+  assert.equal(await count(), 0);
+});
+
+test("copies and templates leave out the client, the dates and the codes", async () => {
+  await makeAdmin();
+  const { id } = await answer(await post("/admin/trips/create", trip(), "owner"));
+  const copy = await answer(await post("/admin/trips/copy", { trip: id }, "owner"));
+  const copied = await answer(await get(`/admin/trip?id=${copy.id}`, "owner"));
+  assert.deepEqual([copied.title, copied.clientName, copied.clientEmail, copied.startDate, copied.shared], ["Copy of A week in Paris", "", "", "", false]);
+  assert.deepEqual(copied.plan.bookings, [{ what: "Hotel", when: "", code: "", status: "waiting", note: "" }]);
+  await answer(await post("/admin/templates/save", { id, name: "Paris week" }, "owner"));
+  const { templates, trips } = await answer(await get("/admin", "owner"));
+  assert.deepEqual([templates[0].name, templates[0].guide, templates[0].plan], ["Paris week", "paris", copied.plan]);
+  assert.deepEqual([trips[0].days, trips[0].openBookings], [1, 1]);
+  await answer(await post("/admin/templates/delete", { id: templates[0].id }, "owner"));
+  await answer(await post("/admin/templates/save", { id: 999, name: "Gone" }, "owner"), 404);
+});
+
+test("saved replies can be added, changed and deleted", async () => {
+  await makeAdmin();
+  const replies = async () => (await answer(await get("/admin", "owner"))).replies;
+  await answer(await post("/admin/replies/save", { name: "Hello", text: "Hi {name},\nthanks" }, "owner"));
+  const [{ id }] = await replies();
+  await answer(await post("/admin/replies/save", { id, name: "Welcome", text: "Hi" }, "owner"));
+  assert.deepEqual(await replies(), [{ id, name: "Welcome", text: "Hi" }]);
+  assert.equal((await answer(await post("/admin/replies/save", { name: "", text: "Hi" }, "owner"), 400)).field, "name");
+  await answer(await post("/admin/replies/delete", { id }, "owner"));
+  await answer(await post("/admin/replies/save", { id, name: "Gone", text: "Hi" }, "owner"), 404);
+});
+
+test("guide edits wait for a review, can be dropped, and wrong ones are refused", async () => {
+  await makeAdmin();
+  const guides = async () => (await answer(await get("/admin", "owner"))).guides;
+  const save = (edits, version = 0, guide = "paris") => post("/admin/guides/save", { guide, edits, version }, "owner");
+  await answer(await save({ summary: " Go  slow ", budget: { dollars: 300, currency: "EUR" }, unknown: 1 }));
+  assert.deepEqual(await guides(), { waiting: { paris: { summary: "Go slow", budget: { dollars: 300, currency: "EUR" } } }, versions: { paris: 1 } });
+  await answer(await save({ summary: "Old copy" }), 409);
+  const photo = { file: "img/paris/paris-new", width: 1600, height: 900, alt: "A photo" };
+  for (const wrong of [{ summary: "" }, { seasons: [1] }, { basics: [] }, { cardPhoto: { ...photo, file: "../x" } }, { cardPhoto: { ...photo, position: "url(x)" } }, { gallery: [photo] }, { advisory: { level: 5 } }, { budget: { dollars: -1 } }]) {
+    await answer(await save(wrong, 1), 400);
+  }
+  await answer(await save({}, 1));
+  assert.deepEqual((await guides()).waiting, {});
+  assert.deepEqual((await activity()).map(([, action]) => action), ["guide-dropped", "guide-changed"]);
+});
+
+test("only admins can add a photo to a guide, and only a WebP one", async () => {
+  await makeAdmin();
+  const send = (who, body, file = "img/paris/paris-new") => worker.fetch(new Request(`${SITE}/api/account/admin/guides/photo?file=${file}&size=640`, { method: "POST", headers: as(who), body }), env, ctx);
+  const webp = Buffer.from("RIFF0000WEBPVP8 ").toString("base64");
+  await answer(await send("eve", webp), 404);
+  await answer(await send("owner", webp));
+  await answer(await send("owner", "aGVsbG8="), 400);
+  await answer(await send("owner", webp, "img/../x"), 400);
+  const shown = await get("/admin/guides/photo?file=img/paris/paris-new", "owner");
+  assert.deepEqual([shown.status, shown.headers.get("content-type"), Buffer.from(await shown.arrayBuffer()).toString()], [200, "image/webp", "RIFF0000WEBPVP8 "]);
+  await answer(await get("/admin/guides/photo?file=img/paris/paris-new", "eve"), 404);
 });

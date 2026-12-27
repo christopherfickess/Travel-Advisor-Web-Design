@@ -2,7 +2,7 @@
 import { ApiError, json, now } from "../account/http.js";
 import { later, sendTripNews } from "../account/emails.js";
 import { addMessage, listMessages } from "./messages.js";
-import { checkTrip, messageText, readTrip } from "./plan.js";
+import { checkTrip, messageText, planToReuse, readTrip } from "./plan.js";
 
 const MOST = 1000;
 const COLUMNS = "client_trips.id, client_name AS clientName, client_email AS clientEmail, title, travellers, guide, start_date AS startDate, shared, version, updated_at AS updatedAt";
@@ -12,7 +12,7 @@ const ACCOUNT = `(SELECT name FROM users WHERE id = ${CLIENT}) AS account`;
 
 export async function listClientTrips(env) {
   const { results } = await env.DB.prepare(
-    `SELECT ${COLUMNS}, ${ACCOUNT}, (SELECT from_advisor FROM trip_messages WHERE trip_id = client_trips.id ORDER BY trip_messages.id DESC LIMIT 1) = 0 AS waiting FROM client_trips ORDER BY updated_at DESC, id DESC`
+    `SELECT ${COLUMNS}, ${ACCOUNT}, json_array_length(plan, '$.days') AS days, (SELECT COUNT(*) FROM json_each(plan, '$.bookings') WHERE json_extract(value, '$.status') = 'waiting') AS openBookings, (SELECT from_advisor FROM trip_messages WHERE trip_id = client_trips.id ORDER BY trip_messages.id DESC LIMIT 1) = 0 AS waiting FROM client_trips ORDER BY updated_at DESC, id DESC`
   ).all();
   return results.map((trip) => ({ ...trip, shared: Boolean(trip.shared), waiting: Boolean(trip.waiting) }));
 }
@@ -40,6 +40,12 @@ export async function createTrip(request, env, body) {
   ]);
   if (!added.results.length) throw new ApiError(400, `There is room for ${MOST} trips. Delete an old one first.`);
   return json({ id: added.results[0].id });
+}
+
+// A draft with the same plan, for another client.
+export async function copyTrip(request, env, body) {
+  const { title, guide, travellers, plan } = await findTrip(env, body.trip);
+  return createTrip(request, env, { title: `Copy of ${title}`.slice(0, 100).trim(), guide, travellers, plan: planToReuse(plan) });
 }
 
 export async function updateTrip(request, env, body) {

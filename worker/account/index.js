@@ -1,7 +1,7 @@
 // /api/account: the demo customer accounts. Reading is GET, everything else is POST.
 import { listPlannedTrips } from "../admin/client.js";
 import { isAdmin } from "../admin/access.js";
-import { ADMIN_ROUTES } from "../admin/index.js";
+import { ADMIN_ROUTES, ADMIN_UPLOADS } from "../admin/index.js";
 import { authenticatorIsOn, checkAuthenticator } from "./authenticator.js";
 import { botCheckKey, requirePerson } from "./bot-check.js";
 import { emailIsOn, findResetLink, later, sendAlert, sendPin, sendReset } from "./emails.js";
@@ -183,7 +183,7 @@ const ROUTES = {
 };
 
 // These read the request themselves, because it isn't JSON.
-const UPLOADS = { "POST /api/account/photo": savePhoto };
+const UPLOADS = { "POST /api/account/photo": savePhoto, ...ADMIN_UPLOADS };
 
 export async function handleAccount(request, env, ctx) {
   const { origin, pathname } = new URL(request.url);

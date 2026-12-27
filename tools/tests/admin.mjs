@@ -114,7 +114,7 @@ try {
     }
     await gwen.page.goto(`${BASE}/account/`);
     await gwen.page.click("text=Admin page");
-    await gwen.heading("Trip requests");
+    await gwen.heading("Overview");
     await pat.page.goto(`${BASE}/account/`);
     await pat.heading("Hello, Pat");
     assert.equal(await pat.page.locator("text=Admin page").count(), 0);
@@ -137,6 +137,10 @@ try {
     const { page, heading, status } = gwen;
     await gwen.newAddress();
     await page.goto(`${BASE}/admin/`);
+    await page.locator(".admin-links li", { hasText: "Pat Lee" }).waitFor();
+    await accessible(page);
+    await shot(page, "overview-busy");
+    await page.locator(".admin-links li", { hasText: "Pat Lee" }).locator("a").click();
     await page.locator(".admin-card", { hasText: "Slow mornings" }).waitFor();
     assert.match(await page.textContent(".admin-tabs"), /Requests\s*1/);
     await accessible(page);
@@ -233,6 +237,133 @@ try {
     await status("Message sent");
     await until("the email about the answer", () => clientEmails.find(({ subject }) => subject === "Your advisor sent you a message"));
     ok("the owner sees the message and the ticked task, and can answer");
+  }
+  {
+    const { page, status, heading } = gwen;
+    const look = async (name) => { await accessible(page); await noSidewaysScroll(page); await shot(page, name); await shot(page, `${name}-phone`, { width: 390 }); };
+    await gwen.newAddress();
+    await page.goto(`${BASE}/admin/#replies`);
+    await page.fill("[data-form=new-reply] [name=name]", "First answer");
+    await page.fill("[data-form=new-reply] [name=text]", "Hi {name}, thanks & talk soon.");
+    await page.click("[data-form=new-reply] [type=submit]");
+    await status("Reply saved");
+    await look("replies");
+    await page.goto(`${BASE}/admin/#requests`);
+    await page.locator("[data-reply]").selectOption({ label: "First answer" });
+    assert.match(await page.getAttribute("[data-mail]", "href"), /&body=Hi%20Pat%2C%20thanks%20%26%20talk%20soon\.$/);
+    await page.goto(`${BASE}/admin/#trip=${tripId}`);
+    await page.locator("[data-form=message] [data-reply]").selectOption({ label: "First answer" });
+    assert.equal(await page.inputValue("[data-form=message] [name=text]"), "Hi Pat, thanks & talk soon.");
+    await page.reload();
+
+    await page.click("text=Save as a template");
+    await page.fill("[data-form=template] [name=name]", "Slow Paris");
+    await page.click("[data-form=template] [type=submit]");
+    await status("Template saved");
+    await look("trips-templates");
+    await page.click("text=New trip");
+    await page.fill("[name=title]", "Lee family");
+    await page.selectOption("[name=template]", { label: "Template: Slow Paris" });
+    await page.click("[data-form=new-trip] [type=submit]");
+    await status("Draft created");
+    assert.equal(await page.locator("[data-part=stops]").first().inputValue(), "09:30 The Louvre\nDinner in <b>Le Marais</b>");
+    assert.equal(await page.locator("[data-part=code]").inputValue(), "", "a confirmation code isn't copied");
+    await page.goto(`${BASE}/admin/#trip=${tripId}`);
+    await heading("A slow week in Paris");
+    await page.click("[data-action=copy]");
+    await heading("Copy of A slow week in Paris");
+
+    await gwen.newAddress();
+    await page.goto(`${BASE}/admin/#clients`);
+    await look("clients");
+    await page.click(".admin-links a");
+    await heading("Pat Lee");
+    await page.fill("[data-form=notes] [name=text]", "Prefers trains.");
+    await page.click("[data-form=notes] [type=submit]");
+    await status("Notes saved");
+    assert.equal(await page.inputValue("[data-form=notes] [name=text]"), "Prefers trains.");
+    await page.locator(".message", { hasText: "Could day two start later?" }).waitFor();
+    await look("client");
+
+    await page.goto(`${BASE}/admin/#calendar=2027-06`);
+    await heading("June 2027");
+    const starts = page.locator(".calendar li", { hasText: "Leaves: A slow week in Paris (Pat Lee)" });
+    assert.match(await starts.textContent(), /Sat\s*12/);
+    await look("calendar");
+    await page.click("text=Later");
+    await heading("July 2027");
+
+    await page.goto(`${BASE}/admin/#search`);
+    await page.fill("[data-search]", "lee paris");
+    await page.locator("[data-count]", { hasText: /^[1-9]\d* results?\.$/ }).waitFor();
+    await look("search");
+    await page.fill("[data-search]", "zzz");
+    await page.locator("[data-count]", { hasText: "0 results." }).waitFor();
+    const [download] = await Promise.all([page.waitForEvent("download"), page.click("[data-action=download-requests]")]);
+    assert.match(readFileSync(await download.path(), "utf8"), /"Pat Lee","pat@example\.com"/);
+
+    await page.goto(`${BASE}/admin/#activity`);
+    await heading("Activity");
+    const log = await page.textContent(".admin-log");
+    for (const text of ["Downloaded a spreadsheet", "Changed the notes on a client", "Shared the trip A slow week in Paris", "An admin was added on GitHub"]) assert.ok(log.includes(text), text);
+    await look("activity");
+    await page.goto(`${BASE}/admin/#overview`);
+    await heading("Overview");
+    await look("overview");
+    ok("clients with notes, templates, copies, replies, the calendar, search, spreadsheets and the activity list work");
+  }
+  {
+    const { page, status, heading } = gwen;
+    await gwen.newAddress();
+    await page.goto(`${BASE}/admin/#guides`);
+    await page.click(".admin-links a:text-is(\"Paris\")");
+    await heading("Guide: Paris");
+    await page.click("[data-form=guide] > [type=submit]");
+    await status("Nothing is different");
+    await shot(page, "guide-closed-phone", { width: 390 });
+    const openAll = () => page.locator(".guide-part").evaluateAll((parts) => parts.forEach((part) => (part.open = true)));
+    await openAll();
+    await accessible(page);
+    await noSidewaysScroll(page);
+    await shot(page, "guide");
+    await shot(page, "guide-phone", { width: 390 });
+    const section = (name) => page.locator(`[data-guide-part=${name}]`);
+    await section("summary").locator("textarea").fill("A <b>slow</b> city.");
+    await section("budget").locator("[type=number]").fill("321");
+    await section("shopping").locator("[data-add-item]").click();
+    await page.locator(".guide-part").evaluateAll((parts) => parts.forEach((part) => (part.open = false)));
+    await page.click("[data-form=guide] > [type=submit]");
+    await status("Fill this in");
+    assert.deepEqual(await page.locator(".guide-part[open]").count(), 1, "only the part with the problem opens");
+    await section("shopping").locator("li").last().locator("[data-item-action=remove]").click();
+    await openAll();
+    const photos = section("gallery").locator("[data-photo]");
+    const before = await photos.count();
+    await section("gallery").locator("[data-add-photo]").setInputFiles("public/img/paris/paris-pantheon-1600.webp");
+    await status("The photo is ready");
+    assert.equal(await photos.count(), before + 1);
+    await photos.last().locator("[data-part=alt]").fill("The Panthéon");
+    await photos.last().locator("[data-part=caption]").fill("Again");
+    await page.click("[data-form=guide] > [type=submit]");
+    await status("Guide saved");
+    await heading("Waiting for review");
+    assert.match(await page.textContent("section[aria-labelledby=waiting-title]"), /yet: summary, costs, from our trip\./);
+    // From the database now, not from this browser.
+    await openAll();
+    await photos.last().scrollIntoViewIfNeeded();
+    await until("the new photo", () => photos.last().locator("img").evaluate((image) => image.naturalWidth === 640));
+    const { guides } = await page.evaluate(async () => (await fetch("/api/account/admin")).json());
+    assert.deepEqual(Object.keys(guides.waiting.paris), ["summary", "budget", "gallery"]);
+    assert.equal(guides.waiting.paris.gallery.length, before + 1);
+    await shot(page, "guide-waiting");
+    assert.ok(!(await (await fetch(`${BASE}/destinations/paris/`)).text()).includes("slow</b> city"), "visitors don't see it before the review");
+    await page.goto(`${BASE}/admin/#overview`);
+    await page.locator(".admin-links li", { hasText: "Guide: paris" }).waitFor();
+    await page.goto(`${BASE}/admin/#guide=paris`);
+    await page.click("[data-action=drop]");
+    await status("Changes dropped");
+    assert.equal(await photos.count(), before);
+    ok("a guide's text, costs and photos can be changed, and wait for a review");
   }
   {
     const { page, status, heading } = gwen;

@@ -1,10 +1,10 @@
-// Contact form requests, kept for the owner to work from.
+// Contact form requests, kept for the admins to work from.
 import { ApiError, json, now } from "../account/http.js";
 import { findSession } from "../account/sessions.js";
 
 const KEEP_FOR = 365 * 24 * 3600; // also in the privacy text (public/js/data.js)
 const MOST = 5000;
-const SHOWN = 200;
+const SHOWN = 500; // also in admin-clients.js
 const STATUSES = ["new", "planning", "closed"];
 
 // Called by the contact form after its email is sent. It never fails, because the request itself has already gone through.
