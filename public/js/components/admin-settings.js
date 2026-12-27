@@ -5,6 +5,7 @@ import { html, resolve } from "../core.js";
 import { callAccount } from "../lib/account-api.js";
 import { REVIEW_STEPS, reviewLinks } from "../lib/github-review.js";
 import { lines } from "../lib/trip-plan.js";
+import { counted, foldedPart, openProblems } from "./admin-parts.js";
 import { standardSettings } from "../lib/site-settings.js";
 
 const same = (one, other) => JSON.stringify(one) === JSON.stringify(other);
@@ -66,34 +67,30 @@ export function showSettings(page, options) {
         </div>
       </section>` : ""}
     <form class="plan-form" data-form="settings" data-keep>
-      <section class="portal-panel" aria-labelledby="open-title">
-        <h2 id="open-title">New trips and notice</h2>
+      ${foldedPart("New trips and notice", now.bookingClosed ? "Closed for new trips" : "Open for new trips", html`<div class="part-body">
         <p>These work without a review. Visitors see them within five minutes.</p>
         <div class="plan-fields">
           <label class="account-check"><input type="checkbox" name="bookingClosed"${now.bookingClosed ? html` checked` : ""} /><span>Stop taking new trips for now</span></label>
           <label class="field"><span>Message shown instead of the contact form</span><input name="closedMessage" value="${now.closedMessage}" maxlength="300" autocomplete="off" /></label>
           <label class="field"><span>Notice at the top of every page (optional)</span><input name="notice" value="${now.notice}" maxlength="200" autocomplete="off" placeholder="Our office is closed from January 1 to 5." /></label>
         </div>
-      </section>
+      </div>`, { open: true })}
       <p class="account-hint">Everything below is reviewed on GitHub before visitors see it. That page is public, so don't write anything private here.</p>
-      <section class="portal-panel" aria-labelledby="fees-title">
-        <h2 id="fees-title">Example fees</h2>
+      ${foldedPart("Example fees", `$${now.shortTripFee} and $${now.longTripFee}`, html`<div class="part-body">
         <p>The site always says that these are examples and no real fees have been set.</p>
         <div class="field-row">
           <label class="field"><span>Up to a week, in dollars</span><input type="number" name="shortTripFee" value="${now.shortTripFee}" min="0" max="100000" step="1" title="Enter a whole number of dollars, up to 100,000." /></label>
           <label class="field"><span>A longer trip, in dollars</span><input type="number" name="longTripFee" value="${now.longTripFee}" min="0" max="100000" step="1" title="Enter a whole number of dollars, up to 100,000." /></label>
         </div>
-      </section>
-      <section class="portal-panel" aria-labelledby="guides-title">
-        <h2 id="guides-title">Destinations</h2>
+      </div>`)}
+      ${foldedPart("Destinations", `${order.length - now.hiddenGuides.length} of ${order.length} shown, ${now.featuredGuides.length} on the home page`, html`<div class="part-body">
         <div class="plan-fields">
           <fieldset class="account-optional"><legend>Show in the lists</legend>${guideBoxes("shown", (slug) => !now.hiddenGuides.includes(slug))}</fieldset>
           <p class="account-hint">A guide you hide leaves every list. Its page still opens for someone who has the link.</p>
           <fieldset class="account-optional"><legend>Sample trips on the home page, up to six</legend>${guideBoxes("featured", (slug) => now.featuredGuides.includes(slug))}</fieldset>
         </div>
-      </section>
-      <section class="portal-panel" aria-labelledby="wording-title">
-        <h2 id="wording-title">Wording</h2>
+      </div>`)}
+      ${foldedPart("Wording", now.headline, html`<div class="part-body">
         <div class="plan-fields">
           <label class="field"><span>Home page headline</span><input name="headline" value="${now.headline}" maxlength="100" autocomplete="off" /></label>
           <label class="field"><span>Home page introduction</span><textarea name="intro" rows="3" maxlength="400">${now.intro}</textarea></label>
@@ -101,17 +98,17 @@ export function showSettings(page, options) {
           <label class="field"><span>About: text, with an empty line between paragraphs</span><textarea name="aboutText" rows="7" maxlength="1500">${now.aboutText}</textarea></label>
           ${content.included.map((item, index) => html`<label class="field"><span>What's included: ${item.term}</span><textarea name="included-${index}" rows="2" maxlength="300">${now.included[index] ?? item.text}</textarea></label>`)}
         </div>
-      </section>
-      <section class="portal-panel" aria-labelledby="faq-title">
-        <h2 id="faq-title">Questions and answers</h2>
+      </div>`)}
+      ${foldedPart("Questions and answers", counted(now.faq.length, "question"), html`<div class="part-body">
         <ul class="plan-rows" data-questions>${now.faq.map(questionRow)}</ul>
         <button class="btn btn-small btn-ghost" type="button" data-add-question>Add a question</button>
-      </section>
+      </div>`)}
       <button class="btn" type="submit">Save settings</button>
     </form>
   `, options);
 
   const form = page.view.querySelector('[data-form="settings"]');
+  openProblems(form);
   const list = form.querySelector("[data-questions]");
   const add = form.querySelector("[data-add-question]");
   add.addEventListener("click", () => {

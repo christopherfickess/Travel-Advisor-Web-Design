@@ -36,8 +36,38 @@ export function clientsOf({ requests, trips }) {
   return [...clients.values()].sort((one, other) => other.latest - one.latest);
 }
 
-// Everything with a day: planning calls people asked for, and the first and last day of each trip.
-export function eventsOf({ requests, trips }) {
+const inDays = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / DAY);
+
+// Where a trip stands: draft, upcoming, travelling, past, or planning for a shared one without dates.
+export function stageOf(trip, day = today()) {
+  if (trip.startDate && lastDay(trip) < day) return "past";
+  if (!trip.shared) return "draft";
+  if (!trip.startDate) return "planning";
+  return trip.startDate > day ? "upcoming" : "travelling";
+}
+
+// "Leaves in 12 days", or "" without a first day.
+export function countdown(trip, day = today()) {
+  if (!trip.startDate) return "";
+  const until = inDays(day, trip.startDate);
+  if (until > 1) return `Leaves in ${until} days`;
+  if (until === 1) return "Leaves tomorrow";
+  const left = inDays(day, lastDay(trip));
+  if (left < 0) return `Ended ${dayInWords(lastDay(trip), { month: "short", day: "numeric", year: "numeric" })}`;
+  return until === 0 ? "Leaves today" : left === 0 ? "Last day today" : `Travelling, ${left} more ${left === 1 ? "day" : "days"}`;
+}
+
+// "today", "yesterday", "5 days ago", and then the date.
+export function ago(seconds, now = new Date()) {
+  const days = inDays(today(new Date(seconds * 1000)), today(now));
+  if (days < 1) return "today";
+  if (days === 1) return "yesterday";
+  return days < 30 ? `${days} days ago` : new Date(seconds * 1000).toLocaleDateString("en-US", { dateStyle: "medium" });
+}
+
+// Everything with a day: planning calls people asked for, reminders, and the first and last day of each trip.
+// The days between are only there for the month's grid.
+export function eventsOf({ requests, trips, reminders = [] }, { between = false } = {}) {
   const calls = requests.filter(({ status }) => status !== "closed").flatMap((request) => {
     const call = callOf(request);
     return call ? [{ day: call.day, kind: "call", text: `Call with ${request.name}, ${call.time}`, hash: `#client=${encodeURIComponent(request.email.toLowerCase())}` }] : [];
@@ -45,9 +75,11 @@ export function eventsOf({ requests, trips }) {
   const travel = trips.filter(({ startDate }) => startDate).flatMap((trip) => {
     const who = trip.clientName ? ` (${trip.clientName})` : "";
     const event = (day, kind, what) => ({ day, kind, text: `${what}: ${trip.title}${who}`, hash: `#trip=${trip.id}` });
-    return [event(trip.startDate, "leave", "Leaves"), ...(trip.days > 1 ? [event(lastDay(trip), "return", "Returns")] : [])];
+    const middle = between ? Array.from({ length: Math.max(trip.days - 2, 0) }, (_, index) => event(addDays(trip.startDate, index + 1), "away", "Away")) : [];
+    return [event(trip.startDate, "leave", "Leaves"), ...middle, ...(trip.days > 1 ? [event(lastDay(trip), "return", "Returns")] : [])];
   });
-  return [...calls, ...travel].sort((one, other) => (one.day < other.day ? -1 : 1));
+  const notes = reminders.filter(({ day, done }) => day && !done).map(({ day, text, trip }) => ({ day, kind: "reminder", text, hash: trip ? `#trip=${trip}` : "#overview" }));
+  return [...calls, ...notes, ...travel].sort((one, other) => (one.day < other.day ? -1 : 1));
 }
 
 // What the first screen lists, as groups of links. Empty groups are left out.
@@ -60,6 +92,7 @@ export function needsYou(data, day = today()) {
   return [
     { title: "New requests", items: requests.filter(({ status }) => status === "new").map((request) => ({ text: request.name, note: request.destination || "Not sure where yet", hash: "#requests" })) },
     { title: "Messages to answer", items: trips.filter(({ waiting }) => waiting).map((trip) => tripLink(trip, "")) },
+    { title: "Reminders due", items: eventsOf(data).filter((event) => event.kind === "reminder" && event.day <= day).map(({ day: when, text, hash }) => ({ text, note: when === day ? "Today" : `Since ${dayInWords(when)}`, hash })) },
     { title: "Calls in the next 7 days", items: eventsOf(data).filter((event) => event.kind === "call" && event.day >= day && event.day <= addDays(day, 7)).map(({ day: when, text, hash }) => ({ text, note: dayInWords(when), hash })) },
     { title: "Leaving in the next 30 days", items: upcoming.map((trip) => tripLink(trip, [dayInWords(trip.startDate), still(trip)].filter(Boolean).join(", "))) },
     { title: "Travelling now", items: trips.filter((trip) => trip.startDate && trip.startDate <= day && lastDay(trip) >= day).map((trip) => tripLink(trip, `until ${dayInWords(lastDay(trip))}`)) },
@@ -82,6 +115,9 @@ export function spreadsheet(columns, rows) {
   };
   return `\ufeff${[Object.values(columns), ...rows.map((row) => Object.keys(columns).map((name) => row[name]))].map((cells) => cells.map(cell).join(",")).join("\r\n")}\r\n`;
 }
+
+// "Pat Lee" as "PL", for the round badge next to a client.
+export const initials = (name) => name.replace(/@.*/, "").split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((word) => [...word][0].toUpperCase()).join("") || "?";
 
 // "{name}" in a saved reply becomes the client's first name.
 export const fillReply = (text, name) => text.replaceAll("{name}", name.trim().split(/\s+/)[0] || "there");

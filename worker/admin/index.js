@@ -2,10 +2,11 @@
 // same checks on where a request comes from and how many there are.
 import { ApiError, json } from "../account/http.js";
 import { adminOnly, findAdmin } from "./access.js";
-import { listActivity, noteExport } from "./activity.js";
+import { latestActivity, listActivity, noteExport } from "./activity.js";
 import { messageAdvisor, showPlannedTrip, tickTask } from "./client.js";
 import { dropLooseNotes, saveNotes, showClient } from "./clients.js";
 import { readGuides, saveGuide, saveGuidePhoto, showGuidePhoto } from "./guides.js";
+import { addReminder, deleteReminder, listReminders, tickReminder } from "./reminders.js";
 import { deleteInquiry, listInquiries, markInquiry } from "./requests.js";
 import { deleteReply, deleteTemplate, listSaved, saveReply, saveTemplate } from "./saved.js";
 import { readSettings, saveSettings } from "./settings.js";
@@ -16,9 +17,9 @@ async function overview(request, env) {
   const admin = await findAdmin(request, env);
   if (!admin) throw new ApiError(404, "Not found.");
   if (!admin.ready) return json({ state: "needs-two-steps" });
-  const [requests, trips, site, saved, guides] = await Promise.all([listInquiries(env), listClientTrips(env), readSettings(env), listSaved(env), readGuides(env)]);
+  const [requests, trips, site, saved, guides, reminders, latest] = await Promise.all([listInquiries(env), listClientTrips(env), readSettings(env), listSaved(env), readGuides(env), listReminders(env), latestActivity(env, 5)]);
   await dropLooseNotes(env);
-  return json({ state: "ok", requests, trips, ...site, ...saved, guides });
+  return json({ state: "ok", requests, trips, ...site, ...saved, guides, reminders, latest });
 }
 
 // What each one does, and its name in the activity list if it changes something.
@@ -36,6 +37,9 @@ const PROTECTED_ROUTES = {
   "POST /api/account/admin/trips/message": [messageClient, "trip-message"],
   "POST /api/account/admin/trips/delete": [deleteTrip, "trip-deleted"],
   "POST /api/account/admin/clients/notes": [saveNotes, "notes-changed"],
+  "POST /api/account/admin/reminders/add": [addReminder, "reminder-added"],
+  "POST /api/account/admin/reminders/tick": [tickReminder, ({ done }) => (done ? "reminder-done" : "reminder-reopened")],
+  "POST /api/account/admin/reminders/delete": [deleteReminder, "reminder-deleted"],
   "POST /api/account/admin/templates/save": [saveTemplate, "template-saved"],
   "POST /api/account/admin/templates/delete": [deleteTemplate, "template-deleted"],
   "POST /api/account/admin/replies/save": [saveReply, "reply-saved"],

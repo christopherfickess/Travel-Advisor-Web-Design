@@ -33,11 +33,12 @@ function checkPlan(typed) {
   };
 }
 
-function checkStart(value) {
+// A day like "2027-06-12", or "" for none. field is where the page shows a problem.
+export function checkDay(value, field) {
   const day = String(value ?? "");
   if (!day) return "";
   const date = new Date(`${day}T00:00:00Z`);
-  if (!DAY_PATTERN.test(day) || Number.isNaN(date.getTime()) || !date.toISOString().startsWith(day)) throw new FieldError("startDate", "Pick a real date.");
+  if (!DAY_PATTERN.test(day) || Number.isNaN(date.getTime()) || !date.toISOString().startsWith(day)) throw new FieldError(field, "Pick a real date.");
   return day;
 }
 
@@ -52,7 +53,7 @@ export function checkTrip(typed) {
     clientEmail,
     travellers: optionalText(typed.travellers, 60, "number of travellers"),
     guide,
-    startDate: checkStart(typed.startDate),
+    startDate: checkDay(typed.startDate, "startDate"),
     plan: checkPlan(typed.plan),
   };
 }

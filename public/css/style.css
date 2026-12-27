@@ -4542,3 +4542,478 @@ gta-trip > .account-status {
 .plan-form .guide-part > [data-guide-part] {
   width: auto;
 }
+
+/* The admin page's menu, numbers, cards and empty states. */
+.admin-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.35rem;
+  padding: 0.4rem;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.admin-tabs a {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  padding: 0.6rem 0.1rem;
+  border: 0;
+  border-radius: 10px;
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+.admin-tabs a:hover {
+  background: var(--mist);
+}
+
+.admin-tabs a[aria-current="page"] {
+  background: var(--petrol);
+  color: var(--paper);
+}
+
+.admin-tabs .admin-count {
+  position: absolute;
+  top: 0.2rem;
+  left: calc(50% + 0.5rem);
+  background: var(--saffron);
+  color: var(--ink);
+  font-size: 0.7rem;
+}
+
+.admin-icon {
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.admin-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 0.75rem;
+  margin: 1.25rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-tiles li > * {
+  display: grid;
+  height: 100%;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink-soft);
+  font-size: var(--t-sm);
+  text-decoration: none;
+}
+
+.admin-tiles a:hover {
+  border-color: var(--petrol);
+}
+
+.admin-tiles strong {
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: var(--t-xl);
+  line-height: 1.2;
+}
+
+.admin-groups .portal-panel > :is(p, .account-actions, form) {
+  margin-top: 0.75rem;
+}
+
+.admin-calm {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+}
+
+.admin-calm .admin-icon,
+.admin-empty .admin-icon {
+  width: 2.6rem;
+  height: 2.6rem;
+  padding: 0.55rem;
+  border-radius: 999px;
+  background: #dcebe6;
+  color: #17474f;
+}
+
+.admin-empty {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+  max-width: 44rem;
+  margin-top: 1.25rem;
+}
+
+.admin-empty h3,
+.admin-day h3,
+.admin-subtitle {
+  font-size: var(--t-md);
+}
+
+.admin-subtitle {
+  margin-top: 2rem;
+}
+
+.admin-steps,
+.admin-departures,
+.admin-starters {
+  display: grid;
+  gap: 1rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-steps li,
+.admin-departures li,
+.admin-client {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+}
+
+.admin-steps a,
+.admin-departures a {
+  font-weight: 600;
+}
+
+.admin-steps p,
+.admin-departures p {
+  color: var(--ink-soft);
+  font-size: var(--t-sm);
+}
+
+.admin-step-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1.5px solid var(--petrol);
+  border-radius: 999px;
+}
+
+.admin-steps .is-done .admin-step-mark {
+  background: var(--petrol);
+  color: var(--paper);
+}
+
+.admin-step-mark .admin-icon {
+  width: 1rem;
+  height: 1rem;
+  stroke-width: 2.4;
+}
+
+.admin-steps .is-done,
+.admin-reminders .is-done label {
+  color: var(--ink-soft);
+}
+
+.admin-reminders .is-done label span {
+  text-decoration: line-through;
+}
+
+.admin-reminders label {
+  flex: 1 1 100%;
+}
+
+.admin-reminders label span {
+  color: inherit;
+  font-size: var(--t-base);
+}
+
+.link-button {
+  padding: 0.2rem 0;
+  border: 0;
+  background: none;
+  color: var(--petrol);
+  font: inherit;
+  font-size: var(--t-sm);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.admin-thumb {
+  flex: none;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.admin-thumb.is-plain {
+  display: grid;
+  place-items: center;
+  background: var(--mist);
+  color: var(--ink-soft);
+}
+
+.admin-trip {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.admin-trip > div,
+.admin-client > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.admin-countdown {
+  margin-top: 0.35rem;
+  font-family: var(--display);
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.admin-progress {
+  display: grid;
+  gap: 0.3rem;
+  margin-top: 0.7rem;
+  color: var(--ink-soft);
+  font-size: var(--t-sm);
+}
+
+.admin-progress progress {
+  width: 100%;
+  height: 0.45rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: var(--mist);
+  appearance: none;
+}
+
+.admin-progress progress::-webkit-progress-bar {
+  background: var(--mist);
+}
+
+.admin-progress progress::-webkit-progress-value {
+  background: var(--petrol);
+}
+
+.admin-progress progress::-moz-progress-bar {
+  background: var(--petrol);
+}
+
+.admin-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  background: #dcebe6;
+  color: #17474f;
+  font-family: var(--display);
+  font-weight: 600;
+}
+
+.admin-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+.admin-filter {
+  min-height: 40px;
+  padding: 0 0.9rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: var(--t-sm);
+  cursor: pointer;
+}
+
+.admin-filter[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+[data-kind][hidden],
+[data-kind-group][hidden],
+[data-newest][hidden],
+.is-not-found {
+  display: none;
+}
+
+.admin-guides {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+  gap: 1.25rem 1rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-guides a {
+  display: grid;
+  gap: 0.5rem;
+  color: var(--ink);
+  font-family: var(--display);
+}
+
+.admin-guides span {
+  color: var(--ink-soft);
+  font-size: var(--t-sm);
+}
+
+.admin-guide-photo {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.admin-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.4rem;
+}
+
+.admin-marks .booking-status {
+  color: #17474f;
+  font-size: 0.75rem;
+}
+
+.admin-marks .booking-status.is-waiting {
+  color: #5c4205;
+}
+
+.admin-quote {
+  margin: 0.5rem 0 0.9rem;
+  color: var(--ink-soft);
+  white-space: pre-line;
+}
+
+.admin-starters li {
+  display: grid;
+  justify-items: start;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.admin-starters h3 {
+  font-size: var(--t-base);
+}
+
+.admin-day {
+  max-width: 44rem;
+  margin-top: 1.5rem;
+}
+
+.admin-log li {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 0.8rem;
+}
+
+.admin-log li[hidden] {
+  display: none;
+}
+
+.admin-log .admin-icon {
+  color: var(--petrol);
+}
+
+.admin-card-head.is-wide {
+  flex-wrap: wrap;
+  max-width: none;
+}
+
+.calendar-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-soft);
+  font-size: var(--t-sm);
+}
+
+.calendar-key li {
+  padding-left: 0.5rem;
+  border-left: 4px solid var(--petrol);
+}
+
+:is(.calendar-event, .calendar-key li).is-call {
+  border-color: var(--saffron);
+}
+
+:is(.calendar-event, .calendar-key li).is-reminder {
+  border-color: var(--alert);
+}
+
+:is(.calendar-event, .calendar-key li).is-away {
+  border-color: #8fb3ab;
+}
+
+.guide-part .part-now {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--ink-soft);
+  font-family: var(--read);
+  font-size: var(--t-sm);
+  font-weight: 400;
+}
+
+@media (max-width: 860px) {
+  .calendar-key .is-away {
+    display: none;
+  }
+}
+
+@media (min-width: 861px) {
+  .admin-tabs {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+
+  .admin-tabs a {
+    font-size: 0.85rem;
+  }
+
+  .calendar-none {
+    display: none;
+  }
+
+  .admin-list.is-wide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: none;
+  }
+}
+
+.calendar-none {
+  margin-top: 1rem;
+}
+
+.admin-wide > form {
+  margin-top: 1rem;
+}
+
+.admin-groups {
+  align-items: start;
+}
+
+.admin-departures + .account-actions {
+  margin-top: 1.25rem;
+}
