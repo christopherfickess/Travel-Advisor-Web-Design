@@ -217,3 +217,25 @@ test("setup: turns on what is missing, changes nothing the second time, and leav
   assert.deepEqual(account.changes, []);
   await assert.rejects(setUp("another"), /goes somewhere else/);
 });
+
+test("replies can be set up when Email Routing was turned on by hand", async () => {
+  const refuse = (status) => { throw Object.assign(new Error(`refused ${status}`), { status }); };
+  const setUp = async ({ records = [], status = 403 }) => {
+    const changes = [], logged = [];
+    const call = async (path, body, method = body ? "POST" : "GET") => {
+      if (path.startsWith("/zones?")) return [{ id: "z" }];
+      if (!path.includes("/rules")) return refuse(status);
+      if (method === "GET") return [];
+      changes.push(`${method} ${path}`);
+    };
+    const lookUp = async () => (records.length ? records.map((exchange) => ({ exchange })) : refuse("ENODATA"));
+    await setUpReplies({ call, address: "answers@site.example", worker: "site", log: (line) => logged.push(line), lookUp });
+    return { changes, logged: logged.join(" ") };
+  };
+  const { changes, logged } = await setUp({ records: ["route1.mx.cloudflare.net"] });
+  assert.deepEqual(changes, ["POST /zones/z/email/routing/rules"]);
+  assert.match(logged, /subaddressing/);
+  await assert.rejects(setUp({}), /isn't on yet/);
+  await assert.rejects(setUp({ records: ["mx.other.example"] }), /isn't on yet/);
+  await assert.rejects(setUp({ records: ["route1.mx.cloudflare.net"], status: 500 }), /refused 500/);
+});

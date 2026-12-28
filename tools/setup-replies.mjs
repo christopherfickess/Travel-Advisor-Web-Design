@@ -3,13 +3,17 @@
 //   2. Turns on "+" addresses, because the part after the + says which message an answer is about.
 //   3. Sends REPLY_ADDRESS (wrangler.jsonc) to this site's Worker, which has to be deployed by then.
 //   4. Tells the Worker that answers can arrive (REPLIES_ON), and the admin page then offers to reply.
+// The token needs Zone > Zone Settings > Edit for 1 and 2. Without it, someone does those two in the dashboard
+// (README.md), and this checks the domain's mail records instead.
 // It reads first and only adds what is missing, so running it again is safe. A problem is only a
 // warning: the site is deployed already, and the admin page keeps opening your own email program until this works.
 import { spawnSync } from "node:child_process";
+import { resolveMx } from "node:dns/promises";
 import { pathToFileURL } from "node:url";
 import { cloudflareClient } from "./setup-cloudflare.mjs";
 
 const PER_PAGE = 50;
+const DASHBOARD = "https://dash.cloudflare.com/?to=/:account/email-service/routing";
 
 async function findRule(call, rulesPath, address) {
   for (let page = 1; ; page++) {
@@ -19,12 +23,7 @@ async function findRule(call, rulesPath, address) {
   }
 }
 
-export async function setUpReplies({ call, address, worker, log }) {
-  const domain = address.split("@")[1];
-  const [zone] = (await call(`/zones?name=${domain}`)) || [];
-  if (!zone) throw new Error(`The API token can't see ${domain}.`);
-  const routingPath = `/zones/${zone.id}/email/routing`;
-
+async function turnOnRouting(call, routingPath, domain, log) {
   const settings = await call(routingPath);
   if (!settings?.enabled) {
     await call(`${routingPath}/dns`, {});
@@ -33,6 +32,29 @@ export async function setUpReplies({ call, address, worker, log }) {
   if (!settings?.support_subaddress) {
     await call(routingPath, { support_subaddress: true }, "PATCH");
     log('Turned on "+" addresses.');
+  }
+}
+
+// Whether the domain's mail goes to Cloudflare, which it does once Email Routing is on.
+async function mailGoesToCloudflare(domain, lookUp) {
+  const records = await lookUp(domain).catch(() => []);
+  return records.some(({ exchange }) => exchange.toLowerCase().endsWith(".mx.cloudflare.net"));
+}
+
+export async function setUpReplies({ call, address, worker, log, lookUp = resolveMx }) {
+  const domain = address.split("@")[1];
+  const [zone] = (await call(`/zones?name=${domain}`)) || [];
+  if (!zone) throw new Error(`The API token can't see ${domain}.`);
+  const routingPath = `/zones/${zone.id}/email/routing`;
+
+  try {
+    await turnOnRouting(call, routingPath, domain, log);
+  } catch (error) {
+    if (error.status !== 403) throw error;
+    if (!(await mailGoesToCloudflare(domain, lookUp))) {
+      throw new Error(`The API token can't turn on Email Routing for ${domain}, and it isn't on yet. Turn on Email Routing and subaddressing at ${DASHBOARD} (or give the token Zone > Zone Settings > Edit), then run this again.`);
+    }
+    log(`Email Routing is on for ${domain}. The API token can't see whether subaddressing is on too: answers only arrive if it is. Check it at ${DASHBOARD}, under Settings.`);
   }
 
   const rule = await findRule(call, `${routingPath}/rules`, address);
@@ -58,6 +80,6 @@ async function main() {
 
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
   main().catch((error) => {
-    console.log(`::warning::Replying from the admin page is not set up. Give the API token the permissions Zone > Email Routing Rules > Edit and Zone > Zone Settings > Edit at https://dash.cloudflare.com/profile/api-tokens, then run this again. ${error.message}`);
+    console.log(`::warning::Replying from the admin page is not set up. ${error.message}${error.status === 403 ? " Give the API token Zone > Email Routing Rules > Edit at https://dash.cloudflare.com/profile/api-tokens, then run this again." : ""}`);
   });
 }

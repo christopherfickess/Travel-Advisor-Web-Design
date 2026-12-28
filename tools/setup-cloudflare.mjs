@@ -24,7 +24,7 @@ export function cloudflareClient(token) {
     const answer = await response.json().catch(() => ({}));
     if (!response.ok || answer.success === false) {
       const reasons = (answer.errors || []).map((error) => error.message).join("; ");
-      throw new Error(`Cloudflare refused ${path.split("?")[0]} (HTTP ${response.status}) ${reasons}`.trim());
+      throw Object.assign(new Error(`Cloudflare refused ${path.split("?")[0]} (HTTP ${response.status}) ${reasons}`.trim()), { status: response.status });
     }
     return answer.result;
   };
