@@ -27,8 +27,8 @@
   "vars": {
     "CONTACT_FROM": "travel@starlight-dogfood.me",
     // Account emails go through Resend, because Cloudflare's free plan can't email customers.
-    // The domain has to be verified there.
-    "ACCOUNT_FROM": "account@travel.starlight-dogfood.me",
+    // The domain has to be verified there. The photography site and the portfolio share it, because the free plan allows three.
+    "ACCOUNT_FROM": "travel@mail.starlight-dogfood.me",
     "RESEND_URL": "https://api.resend.com/emails",
     // Daily exchange rates for the guides (worker/rates.js). Free, and needs no key.
     "RATES_URL": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml",

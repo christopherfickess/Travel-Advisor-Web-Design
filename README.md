@@ -64,9 +64,10 @@ certificate. Setup only adds what is missing, so it is safe to run again.
 2. **Add the secrets** in [this repository's Actions secrets](https://github.com/christopherfickess/Travel-Advisor-Web-Design/settings/secrets/actions):
    - `CLOUDFLARE_API_TOKEN`: the token from step 1
    - `CONTACT_TO`: the inbox for contact form messages
-   - `RESEND_API_KEY`: optional, for account emails. Add `travel.starlight-dogfood.me`
+   - `RESEND_API_KEY`: optional, for account emails. Add `mail.starlight-dogfood.me`
      under [Domains](https://resend.com/domains) in Resend, then make a key with
-     sending access to that domain only.
+     sending access to that domain only. Fox & Fern and the portfolio share that
+     domain, because the free plan allows three.
 3. **Run it.** Merging to `main` starts it, or use **Run workflow** on the
    [Deploy page](https://github.com/christopherfickess/Travel-Advisor-Web-Design/actions/workflows/deploy.yml). If the inbox is new to
    Cloudflare, it gets an email with a link to click once. The portfolio's
