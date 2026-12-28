@@ -82,6 +82,11 @@ export function eventsOf({ requests, trips, reminders = [] }, { between = false 
   return [...calls, ...notes, ...travel].sort((one, other) => (one.day < other.day ? -1 : 1));
 }
 
+export const requestHash = ({ id }) => `#requests=${id}`;
+// A new request, or one whose sender wrote back since.
+export const needsAnswer = ({ status, waiting }) => status === "new" || waiting;
+const shorten = (text) => (text.length > 80 ? `${text.slice(0, 80).trimEnd()}\u2026` : text);
+
 // What the first screen lists, as groups of links. Empty groups are left out.
 export function needsYou(data, day = today()) {
   const { requests, trips } = data;
@@ -90,7 +95,8 @@ export function needsYou(data, day = today()) {
   const tripLink = (trip, note) => ({ text: trip.title, note: [trip.clientName, note].filter(Boolean).join(" · "), hash: `#trip=${trip.id}` });
   const guides = Object.keys(data.guides.waiting);
   return [
-    { title: "New requests", items: requests.filter(({ status }) => status === "new").map((request) => ({ text: request.name, note: request.destination || "Not sure where yet", hash: "#requests" })) },
+    { title: "New requests", items: requests.filter(({ status, waiting }) => status === "new" && !waiting).map((request) => ({ text: request.name, note: request.destination || "Not sure where yet", hash: requestHash(request) })) },
+    { title: "New replies by email", items: requests.filter(({ waiting }) => waiting).map((request) => ({ text: request.name, note: shorten(request.conversation.findLast(({ fromVisitor }) => fromVisitor)?.text ?? ""), hash: requestHash(request) })) },
     { title: "Messages to answer", items: trips.filter(({ waiting }) => waiting).map((trip) => tripLink(trip, "")) },
     { title: "Reminders due", items: eventsOf(data).filter((event) => event.kind === "reminder" && event.day <= day).map(({ day: when, text, hash }) => ({ text, note: when === day ? "Today" : `Since ${dayInWords(when)}`, hash })) },
     { title: "Calls in the next 7 days", items: eventsOf(data).filter((event) => event.kind === "call" && event.day >= day && event.day <= addDays(day, 7)).map(({ day: when, text, hash }) => ({ text, note: dayInWords(when), hash })) },

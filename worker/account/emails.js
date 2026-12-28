@@ -37,7 +37,22 @@ async function countSend(request, env, kind, to) {
   if (!counted.meta.changes) throw new ApiError(429, "Several emails were sent already. Look in your spam folder, or try again later.");
 }
 
-const escapeHtml = (text) => text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
+export const escapeHtml = (text) => text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
+
+// Hands one email to Resend. from is the name it comes from.
+export async function deliver(env, { from, to, replyTo, subject, text, html, headers }) {
+  const response = await fetch(env.RESEND_URL, {
+    method: "POST",
+    headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json", "user-agent": "travel-advisor" },
+    signal: AbortSignal.timeout(10000),
+    body: JSON.stringify({ from: `${from} <${env.ACCOUNT_FROM}>`, to: [to], reply_to: replyTo, subject, text, html, headers }),
+  });
+  if (response.ok) return;
+  // The answer can repeat the address, so only its short name is logged.
+  const { name } = await response.json().catch(() => ({}));
+  console.error("Resend refused an email:", response.status, name);
+  throw new ApiError(502, name === "daily_quota_exceeded" ? "Today's free emails are used up. Try again tomorrow." : "The email couldn't be sent. Try again later.");
+}
 
 // Plain words and at most one link, with the reason for the email: spam filters distrust anything else.
 async function send(request, env, kind, { to, subject, paragraphs, link, before }) {
@@ -45,29 +60,18 @@ async function send(request, env, kind, { to, subject, paragraphs, link, before 
   await before?.();
   const ending = "This is an automatic email from Gredin Travel Advisor, a demo site. Replies to it aren't read.";
   const [first, ...rest] = paragraphs;
-  const response = await fetch(env.RESEND_URL, {
-    method: "POST",
-    headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json", "user-agent": "travel-advisor" },
-    signal: AbortSignal.timeout(10000),
-    body: JSON.stringify({
-      from: `Gredin Travel Advisor <${env.ACCOUNT_FROM}>`,
-      to: [to],
-      subject,
-      text: [first, ...(link ? [`${link.label}:\n${link.url}`] : []), ...rest, ending].join("\n\n"),
-      html: [
-        `<p>${escapeHtml(first)}</p>`,
-        ...(link ? [`<p><a href="${escapeHtml(link.url)}">${escapeHtml(link.label)}</a></p>`] : []),
-        ...rest.map((text) => `<p>${escapeHtml(text)}</p>`),
-        `<p><small>${escapeHtml(ending)}</small></p>`,
-      ].join("\n"),
-    }),
+  await deliver(env, {
+    from: "Gredin Travel Advisor",
+    to,
+    subject,
+    text: [first, ...(link ? [`${link.label}:\n${link.url}`] : []), ...rest, ending].join("\n\n"),
+    html: [
+      `<p>${escapeHtml(first)}</p>`,
+      ...(link ? [`<p><a href="${escapeHtml(link.url)}">${escapeHtml(link.label)}</a></p>`] : []),
+      ...rest.map((text) => `<p>${escapeHtml(text)}</p>`),
+      `<p><small>${escapeHtml(ending)}</small></p>`,
+    ].join("\n"),
   });
-  if (!response.ok) {
-    // The answer can repeat the address, so only its short name is logged.
-    const { name } = await response.json().catch(() => ({}));
-    console.error("Resend refused an email:", response.status, name);
-    throw new ApiError(502, "The email couldn't be sent. Try again later.");
-  }
 }
 
 // Six digits, each as likely as any other.

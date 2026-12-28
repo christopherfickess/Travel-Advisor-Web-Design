@@ -1,10 +1,11 @@
 import { html, link, resolve } from "../core.js";
 import { callAccount } from "../lib/account-api.js";
-import { ago, countdown, stageOf } from "../lib/admin-data.js";
+import { ago, countdown, needsAnswer, stageOf } from "../lib/admin-data.js";
 import { tripDates } from "../lib/trip-plan.js";
 import { AccountView } from "./account-view.js";
 import { showClient, showClients, showSearch } from "./admin-clients.js";
 import { showGuide, showGuides } from "./admin-guides.js";
+import { conversationView, replyForm, watchReplyForm } from "./admin-conversation.js";
 import { showActivity, showCalendar, showOverview } from "./admin-overview.js";
 import { counted, emptyState, filterBar, guidePhoto, icon, progress, watchFilters } from "./admin-parts.js";
 import { replyMenu, showReplies, watchReplyMenu } from "./admin-replies.js";
@@ -15,7 +16,7 @@ const TABS = [
   ["overview", "Overview"], ["requests", "Requests"], ["trips", "Trips"], ["clients", "Clients"], ["calendar", "Calendar"], ["replies", "Replies"],
   ["guides", "Guides"], ["settings", "Settings"], ["activity", "Activity"], ["search", "Search"],
 ];
-const STATUS = { new: "New", planning: "Planning", closed: "Closed" };
+const STATUS = { new: "New", answered: "Answered", planning: "Planning", closed: "Closed" };
 const readAddress = (value) => {
   try {
     return decodeURIComponent(value);
@@ -51,7 +52,7 @@ export class AdminPage extends AccountView {
   // Shows a view with the menu above it. tab is the menu entry it belongs to.
   showTab(tab, view, options) {
     this.unsaved = false;
-    const waiting = { requests: this.data.requests.filter(({ status }) => status === "new").length, trips: this.data.trips.filter((trip) => trip.waiting).length };
+    const waiting = { requests: this.data.requests.filter(needsAnswer).length, trips: this.data.trips.filter((trip) => trip.waiting).length };
     this.show(html`
       <nav class="admin-tabs" aria-label="Admin">
         ${TABS.map(([name, label]) => html`<a href="#${name}"${name === tab ? html` aria-current="page"` : ""}>${icon(name)}<span>${label}</span>${waiting[name] ? html`<span class="admin-count">${waiting[name]}<span class="visually-hidden"> waiting</span></span>` : ""}</a>`)}
@@ -87,7 +88,7 @@ export class AdminPage extends AccountView {
     if (name === "new-trip") return showNewTrip(this, { requestId: id });
     if (name === "new-trip-for" && value) return showNewTrip(this, { email: readAddress(value) });
     if (name === "new-trip-from" && value) return showNewTrip(this, { guide: value });
-    if (name === "requests") return this.showRequests(options);
+    if (name === "requests") return this.showRequests(options, value);
     if (name === "trips") return this.showTrips(options);
     if (name === "clients") return showClients(this, options);
     if (name === "client" && value) return showClient(this, readAddress(value), options);
@@ -117,36 +118,39 @@ export class AdminPage extends AccountView {
     const place = request.destination || "Somewhere, not sure yet";
     const rows = [["When", request.dates], ["Who's going", request.travellers], ["Budget per person", request.budget], ["Pace", request.pace], ["Would like more of", request.interests], ["Call", request.callTime], ["Time zone", request.timeZone], ["Account", request.account]].filter(([, value]) => value);
     return html`
-      <li class="portal-panel admin-card" data-request="${index}" data-kind="${request.status}">
+      <li class="portal-panel admin-card" id="request-${request.id}" tabindex="-1" data-request="${index}" data-kind="${request.status}">
         <div class="admin-card-head">
           <h3>${request.name}: ${place}</h3>
-          <span class="booking-status${request.status === "new" ? " is-waiting" : ""}">${STATUS[request.status]}</span>
+          <span class="booking-status${needsAnswer(request) ? " is-waiting" : ""}">${request.waiting ? "New reply" : STATUS[request.status]}</span>
         </div>
         <p class="security-when">Sent ${ago(request.createdAt)} from ${request.email}</p>
         ${request.message ? html`<p class="trip-notes">${request.message}</p>` : ""}
         <dl class="account-details">${rows.map(([name, value]) => html`<div><dt>${name}</dt><dd>${value}</dd></div>`)}</dl>
-        ${replyMenu(this.data)}
+        ${conversationView(request)}
+        ${this.data.canReply ? replyForm(request, this.data, index) : replyMenu(this.data)}
         <div class="account-actions">
           <a class="btn btn-small" href="#new-trip=${request.id}">Plan this trip</a>
-          <a class="btn btn-small btn-ghost" data-mail href="${mailLink(request)}">Reply by email</a>
+          ${this.data.canReply ? "" : html`<a class="btn btn-small btn-ghost" data-mail href="${mailLink(request)}">Reply by email</a>`}
+          ${needsAnswer(request) ? html`<button class="btn btn-small btn-ghost" type="button" data-action="answered-${index}">Mark as answered<span class="visually-hidden"> the request from ${request.name}</span></button>` : ""}
           <a class="btn btn-small btn-ghost" href="#client=${encodeURIComponent(request.email.toLowerCase())}">Client<span class="visually-hidden"> ${request.name}</span></a>
           <button class="btn btn-small btn-ghost" type="button" data-action="mark-${index}">${request.status === "closed" ? "Reopen" : "Close"}<span class="visually-hidden"> the request from ${request.name}</span></button>
         </div>
         <details>
           <summary>Delete<span class="visually-hidden"> the request from ${request.name}</span></summary>
           <form data-form="delete-${index}">
-            <p>This removes the request from the site for good. The email stays in your inbox.</p>
+            <p>This removes the request and the emails under it from the site for good. What was emailed to you stays in your inbox.</p>
             <button class="btn btn-small btn-danger" type="submit">Delete request</button>
           </form>
         </details>
       </li>`;
   }
 
-  showRequests(options) {
+  // chosen is the id of the request to go to, if there is one.
+  showRequests(options, chosen) {
     const { requests } = this.overview;
     this.showTab("requests", html`
       <h2 class="admin-title" tabindex="-1">Trip requests</h2>
-      <p class="account-hint">Everything sent with the contact form, newest first. Each one is deleted after 12 months.</p>
+      <p class="account-hint">Everything sent with the contact form, newest first. Each one is deleted after 12 months.${this.data.canReply ? "" : " To answer from this page, finish “Replies from the admin page” in the repository's README."}</p>
       ${requests.length ? "" : emptyState({
         icon: "requests",
         title: "No requests yet",
@@ -160,7 +164,12 @@ export class AdminPage extends AccountView {
     requests.forEach((request, index) => {
       const { id, status } = request;
       const card = this.view.querySelector(`[data-request="${index}"]`);
-      watchReplyMenu(card, this.data, request.name, (text) => (card.querySelector("[data-mail]").href = mailLink(request, text)));
+      if (this.data.canReply) watchReplyForm(this, request, this.data, index, { path: "requests", done: () => this.go("#requests", `Sent to ${request.name}.`) });
+      else watchReplyMenu(card, this.data, request.name, (text) => (card.querySelector("[data-mail]").href = mailLink(request, text)));
+      this.onClick(`answered-${index}`, async () => {
+        await callAccount("/admin/requests/mark", { id, status: status === "new" ? "answered" : status });
+        await this.go("#requests", "Marked as answered.");
+      });
       this.onClick(`mark-${index}`, async () => {
         await callAccount("/admin/requests/mark", { id, status: status === "closed" ? "new" : "closed" });
         await this.go("#requests", status === "closed" ? "Request reopened." : "Request closed. It is at the end of the list.");
@@ -170,6 +179,7 @@ export class AdminPage extends AccountView {
         await this.go("#requests", "Request deleted.");
       });
     });
+    if (chosen) this.view.querySelector(`#request-${CSS.escape(chosen)}`)?.focus();
   }
 
   showTrips(options) {

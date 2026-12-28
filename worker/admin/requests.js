@@ -1,11 +1,12 @@
 // Contact form requests, kept for the admins to work from.
 import { ApiError, json, now } from "../account/http.js";
 import { findSession } from "../account/sessions.js";
+import { withConversations } from "../conversation/index.js";
 
 const KEEP_FOR = 365 * 24 * 3600; // also in the privacy text (public/js/data.js)
 const MOST = 5000;
 const SHOWN = 500; // also in admin-clients.js
-const STATUSES = ["new", "planning", "closed"];
+const STATUSES = ["new", "answered", "planning", "closed"];
 
 // Called by the contact form after its email is sent. It never fails, because the request itself has already gone through.
 export async function keepInquiry(request, env, { name, email, destination, dates, travellers, budget, pace, interests, callTime, timeZone, message }) {
@@ -27,15 +28,15 @@ export async function keepInquiry(request, env, { name, email, destination, date
 export async function listInquiries(env) {
   const [, { results }] = await env.DB.batch([
     env.DB.prepare("DELETE FROM inquiries WHERE created_at <= ?").bind(now() - KEEP_FOR),
-    env.DB.prepare(`SELECT inquiries.id, users.name AS account, inquiries.name, email, destination, dates, travellers, budget, pace, interests, call_time AS callTime, time_zone AS timeZone, message, status, inquiries.created_at AS createdAt
-      FROM inquiries LEFT JOIN users ON users.id = user_id ORDER BY status = 'closed', inquiries.id DESC LIMIT ?`).bind(SHOWN),
+    env.DB.prepare(`SELECT inquiries.id, users.name AS account, inquiries.name, email, destination, dates, travellers, budget, pace, interests, call_time AS callTime, time_zone AS timeZone, message, status, waiting, inquiries.created_at AS createdAt
+      FROM inquiries LEFT JOIN users ON users.id = user_id ORDER BY waiting DESC, status = 'closed', inquiries.id DESC LIMIT ?`).bind(SHOWN),
   ]);
-  return results;
+  return withConversations(env, results);
 }
 
 export async function markInquiry(request, env, body) {
   if (!STATUSES.includes(body.status)) throw new ApiError(400, "That can't be done with a request.");
-  const { meta } = await env.DB.prepare("UPDATE inquiries SET status = ? WHERE id = ?").bind(body.status, Number(body.id) || 0).run();
+  const { meta } = await env.DB.prepare("UPDATE inquiries SET status = ?, waiting = 0 WHERE id = ?").bind(body.status, Number(body.id) || 0).run();
   if (!meta.changes) throw new ApiError(404, "That request isn't there any more.");
   return json({ ok: true });
 }
