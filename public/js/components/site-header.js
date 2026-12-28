@@ -1,5 +1,6 @@
 import { Component, html, link } from "../core.js";
 import { accountHint } from "../lib/account-hint.js";
+import { watchSignOut } from "../lib/sign-out.js";
 import { personIcon, profilePhoto } from "./person-icon.js";
 
 // <gta-header data-from="site">
@@ -36,9 +37,9 @@ export class SiteHeader extends Component {
   }
 
   // Shown in the phone menu. On wider screens the icon is enough.
-  accountLinks({ href, label, signUp, logIn }) {
-    if (accountHint()) return html`<a href="${link(href)}">${label}</a>`;
-    return html`<a href="${link(`${href}#sign-up`)}">${signUp}</a><a href="${link(`${href}#sign-in`)}">${logIn}</a>`;
+  accountLinks({ href, label, signIn, signUp, signOut }) {
+    if (accountHint()) return html`<a href="${link(href)}">${label}</a><button type="button" data-sign-out>${signOut}</button><span role="alert"></span>`;
+    return html`<a href="${link(`${href}#sign-in`)}">${signIn}</a><a href="${link(`${href}#sign-up`)}">${signUp}</a>`;
   }
 
   // After signing in or out, or changing the photo.
@@ -67,6 +68,7 @@ export class SiteHeader extends Component {
     this.toggleButton.addEventListener("click", () => this.toggle());
     document.addEventListener("account-hint", () => this.updateAccount());
     if (accountHint()) this.updateAccount();
+    watchSignOut(this.querySelector(".nav-account-links"), () => this.close());
     // Picking a link or pressing Escape closes the menu again.
     this.querySelector(".site-nav").addEventListener("click", (e) => {
       if (e.target.closest("a")) this.close();

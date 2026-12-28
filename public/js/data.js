@@ -54,7 +54,7 @@ export const content = {
       { label: "Questions", href: "#faq" },
       { label: "Field notes", href: "field-notes/" },
     ],
-    account: { label: "Your account", href: "account/", signUp: "Sign up", logIn: "Log in" },
+    account: { label: "Your account", href: "account/", signIn: "Sign in", signUp: "Sign up", signOut: "Sign out" },
     cta: { label: "Book a call", href: "#contact" },
     // The fixed bar at the bottom of phone screens. To offer calling or
     // texting, add { label: "Call", href: "tel:+15555550100" } and

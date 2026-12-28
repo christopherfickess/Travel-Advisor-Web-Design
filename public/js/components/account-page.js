@@ -8,6 +8,7 @@ import { createPasskey, passkeysWork, usePasskey } from "../lib/passkeys.js";
 import { passwordBox } from "../lib/password-box.js";
 import { emailField, optionalFields, typedProfile } from "../lib/profile-fields.js";
 import { squarePhoto } from "../lib/profile-photo.js";
+import { signOut } from "../lib/sign-out.js";
 import { tripDates } from "../lib/trip-plan.js";
 import { AccountView } from "./account-view.js";
 import { personIcon, profilePhoto } from "./person-icon.js";
@@ -18,7 +19,7 @@ const day = (seconds) => new Date(seconds * 1000).toLocaleDateString("en-US", { 
 // Signing up, signing in, and the account itself. Which of those shows depends
 // on what the server says, so nothing here is private until it answers. The
 // menu links straight to a form with #sign-up or #sign-in, and reset emails
-// link here with #reset= and a one-time token.
+// link here with #reset= and a one-time token. Signing out ends at #signed-out.
 export class AccountPage extends AccountView {
   static tag = "gta-account";
 
@@ -26,7 +27,7 @@ export class AccountPage extends AccountView {
     this.takeResetLink();
     super.afterRender();
     window.addEventListener("hashchange", () => {
-      if (this.takeResetLink()) this.load().catch((error) => this.say(error.message));
+      if (this.takeResetLink() || window.location.hash === "#signed-out") this.load().catch((error) => this.say(error.message));
       else if (this.signedOut) this.showSignedOut();
     });
     // Coming back to this tab picks up what was changed on another device.
@@ -75,6 +76,10 @@ export class AccountPage extends AccountView {
     if (window.location.hash === "#sign-up") this.showSignUp();
     else if (window.location.hash === "#sign-in") this.showSignIn();
     else this.showStart();
+    if (window.location.hash === "#signed-out") {
+      history.replaceState(null, "", window.location.pathname);
+      this.say("You're signed out.");
+    }
   }
 
   showStart() {
@@ -473,10 +478,6 @@ export class AccountPage extends AccountView {
       await this.load();
       this.say("Photo removed.");
     });
-    this.onClick("sign-out", async () => {
-      await callAccount("/sign-out", {});
-      await this.load();
-      this.say("You're signed out.");
-    });
+    this.onClick("sign-out", signOut);
   }
 }

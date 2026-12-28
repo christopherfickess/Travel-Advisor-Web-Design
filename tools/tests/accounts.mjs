@@ -85,14 +85,14 @@ try {
     await page.goto(BASE);
     assert.ok(await page.locator(".account-link .person-icon").isVisible(), "the person icon is at the top without opening the menu");
     await page.click(".menu-toggle");
-    assert.deepEqual(await page.locator(".nav-account-links a").allTextContents(), ["Sign up", "Log in"]);
-    await page.click("text=Sign up");
+    assert.deepEqual(await page.locator(".nav-account-links a").allTextContents(), ["Sign in", "Sign up"]);
+    await page.click(".nav-account-links >> text=Sign up");
     await heading("Create account");
     await page.click(".menu-toggle");
-    await page.click("text=Log in");
+    await page.click(".nav-account-links >> text=Sign in");
     await heading("Sign in");
     await page.setViewportSize({ width: 1280, height: 900 });
-    ok("the menu has plain sign up and log in links that open the right form");
+    ok("the menu has plain sign in and sign up links that open the right form");
   }
   {
     const { page, heading, status } = phone;
@@ -157,6 +157,42 @@ try {
     const cookies = await phone.context.cookies();
     assert.deepEqual(cookies.map((cookie) => [cookie.name, cookie.httpOnly, cookie.secure]), [["__Host-session", true, true], ["__Host-device", true, true]], "only these cookies are left, out of reach of scripts");
     ok("sign up with a password, save the backup codes, and land in the account");
+  }
+  {
+    // The menu on a phone, signed in: signing out from the home page and from the account page.
+    const { page, heading, status } = phone;
+    const signIn = async () => {
+      await page.click(".nav-account-links >> text=Sign in");
+      await page.fill("[name=username]", "pat");
+      await page.fill("[name=password]", PASSWORD);
+      await page.click("[data-form=sign-in] [type=submit]");
+      await heading("Hello, Pat");
+    };
+    const isOpen = () => page.getAttribute(".menu-toggle", "aria-expanded");
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto(BASE);
+    await page.click(".menu-toggle");
+    assert.deepEqual(await page.locator(".nav-account-links :is(a, button)").allTextContents(), ["Your account", "Sign out"]);
+    // A failure is said in the menu, and the button works again.
+    await page.route("**/api/account/sign-out", (route) => route.abort(), { times: 1 });
+    await page.click("[data-sign-out]");
+    await page.locator(".nav-account-links [role=alert]", { hasText: "Check your connection" }).waitFor();
+    await page.click("[data-sign-out]");
+    await status("You're signed out");
+    await heading("Welcome");
+    assert.equal(new URL(page.url()).hash, "");
+    assert.equal((await (await page.request.get(`${BASE}/api/account`)).json()).signedIn, false, "the server ended the session too");
+    await page.click(".menu-toggle");
+    await signIn();
+    assert.equal(await isOpen(), "false");
+    await page.click(".menu-toggle");
+    await page.click("[data-sign-out]");
+    await status("You're signed out");
+    assert.equal(await isOpen(), "false", "the menu closes over the account page");
+    await page.click(".menu-toggle");
+    await signIn();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    ok("the menu signs out, from any page");
   }
   {
     const { page, heading, status } = phone;
