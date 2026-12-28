@@ -3591,17 +3591,29 @@ gta-security {
     margin-top: 0.75rem;
   }
 
-  .nav-account-links a {
+  .nav-account-links :is(a, button) {
     display: flex;
     align-items: center;
     justify-content: center;
     min-height: 50px;
     border: 1.5px solid var(--ink);
     border-radius: 6px;
+    background: none;
     color: var(--ink);
+    font: inherit;
     font-family: var(--display);
     font-weight: 600;
     text-decoration: none;
+    cursor: pointer;
+  }
+
+  .nav-account-links [role="alert"] {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .nav-account-links [role="alert"]:empty {
+    display: none;
   }
 }
 
