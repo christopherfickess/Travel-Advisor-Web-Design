@@ -29,6 +29,8 @@
     // Account emails go through Resend, because Cloudflare's free plan can't email customers.
     // The domain has to be verified there. The photography site and the portfolio share it, because the free plan allows three.
     "ACCOUNT_FROM": "travel@mail.starlight-dogfood.me",
+    // Where clients' answers go. tools/setup-replies.mjs has Cloudflare hand them to this Worker (worker/conversation/).
+    "REPLY_ADDRESS": "travel-reply@starlight-dogfood.me",
     "RESEND_URL": "https://api.resend.com/emails",
     // Daily exchange rates for the guides (worker/rates.js). Free, and needs no key.
     "RATES_URL": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml",
@@ -53,5 +55,5 @@
   // CONTACT_TO, the inbox that receives the messages, is a secret. It comes from
   // GitHub (see .github/workflows/deploy.yml), never from this file. So does
   // RESEND_API_KEY, which turns on the account emails. TURNSTILE_SITE_KEY and TURNSTILE_SECRET, for the
-  // bot check, come from tools/setup-cloudflare.mjs.
+  // bot check, come from tools/setup-cloudflare.mjs. tools/setup-replies.mjs sets REPLIES_ON once clients' answers can arrive.
 }

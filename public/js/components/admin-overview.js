@@ -1,7 +1,7 @@
 // The admin page's first screen, the calendar and the list of what admins did.
 import { html, resolve } from "../core.js";
 import { callAccount } from "../lib/account-api.js";
-import { addDays, ago, clientsOf, countdown, dayInWords, eventsOf, needsYou, stageOf, today } from "../lib/admin-data.js";
+import { addDays, ago, clientsOf, countdown, dayInWords, eventsOf, needsAnswer, needsYou, stageOf, today } from "../lib/admin-data.js";
 import { counted, emptyState, filterBar, guidePhoto, icon, tiles, watchFilters } from "./admin-parts.js";
 
 // What makes the page useful, until it has been done once.
@@ -23,7 +23,7 @@ export function showOverview(page, options) {
     <h2 class="admin-title" tabindex="-1">Overview</h2>
     <p class="account-hint">${dayInWords(today(), { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</p>
     ${tiles([
-      [requests.filter(({ status }) => status === "new").length, "new requests", "#requests"],
+      [requests.filter(needsAnswer).length, "requests to answer", "#requests"],
       [trips.filter(({ waiting }) => waiting).length, "messages to answer", "#trips"],
       [trips.filter((trip) => ["upcoming", "travelling"].includes(stageOf(trip))).length, "trips ahead or away", "#trips"],
       [clientsOf(data).length, "clients", "#clients"],
@@ -156,7 +156,7 @@ export function showCalendar(page, month, options) {
 }
 
 const DONE = {
-  "request-new": "Reopened the request from", "request-planning": "Started planning for", "request-closed": "Closed the request from", "request-deleted": "Deleted a request",
+  "request-new": "Reopened the request from", "request-answered": "Answered the request from", "request-planning": "Started planning for", "request-closed": "Closed the request from", "request-replied": "Replied to", "request-deleted": "Deleted a request",
   "trip-created": "Created the trip", "trip-changed": "Changed the trip", "trip-shared": "Shared the trip", "trip-unshared": "Stopped sharing the trip", "trip-message": "Sent a message about the trip", "trip-deleted": "Deleted a trip",
   "notes-changed": "Changed the notes on a client", "template-saved": "Saved a trip template", "template-deleted": "Deleted a trip template", "reply-saved": "Saved a reply", "reply-deleted": "Deleted a saved reply",
   "reminder-added": "Added a reminder", "reminder-done": "Finished a reminder", "reminder-reopened": "Reopened a reminder", "reminder-deleted": "Deleted a reminder",

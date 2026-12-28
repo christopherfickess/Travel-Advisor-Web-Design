@@ -40,10 +40,10 @@ domain, registers your inbox, and deploys. The deploy creates the web address wi
 certificate. Setup only adds what is missing, so it is safe to run again.
 
 1. **Create a Cloudflare API token.** Open [this link](https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_routes%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22account_settings%22%2C%22type%22%3A%22read%22%7D%5D&accountId=%2A&zoneId=all&name=Travel%20Advisor%20deploy),
-   which fills in the first five permissions, and add the last four yourself.
+   which fills in the first five permissions, and add the last six yourself.
    Under Zone Resources, choose only `starlight-dogfood.me`. If you saved the
    token you made for the portfolio's pipeline, you can use that one instead:
-   it needs D1 and Turnstile added, and has the rest.
+   add the permissions it lacks.
 
    | Scope | Permission | Access | Why |
    | --- | --- | --- | --- |
@@ -56,6 +56,8 @@ certificate. Setup only adds what is missing, so it is safe to run again.
    | Account | **Email Routing Addresses** | Edit | Register your inbox |
    | Account | **D1** | Edit | Create and update the accounts database |
    | Account | **Turnstile** | Edit | Create the bot check for sign-up (optional) |
+   | Zone | **Email Routing Rules** | Edit | Bring answers to your replies back to the admin page (optional) |
+   | Zone | **Zone Settings** | Edit | The same (optional) |
 
    To add a permission to a token you already have, open
    [API Tokens](https://dash.cloudflare.com/profile/api-tokens), choose **...** >
@@ -319,6 +321,17 @@ trips and shares them with clients, and changes the site's settings.
   only uses passkeys is fine as is.
 - **Requests** are kept for 12 months (`KEEP_FOR` in `worker/admin/requests.js`, and the
   privacy text in `js/data.js`). The email is still sent as before.
+- **Replies from the admin page** go out through Resend and count toward its free 100 emails a day. The client's
+  answer goes to `REPLY_ADDRESS` (`wrangler.jsonc`) with a key after a `+` that says which request it is about.
+  Cloudflare's Email Routing hands it to `worker/conversation/`, which keeps it under the request and emails you
+  that it came. Files aren't kept: the original email is forwarded to `CONTACT_TO`, and so is any answer that can't be saved.
+  `worker/conversation/` is the same on the portfolio and Fox & Fern, except for `site.js`.
+  - **Set up once:** `tools/setup-replies.mjs` does it after each deploy, with the two optional Zone permissions
+    in the table above and `RESEND_API_KEY`. It turns on Email Routing for the domain, which adds MX records to it. After adding
+    the permissions, run the [Deploy workflow](https://github.com/christopherfickess/Travel-Advisor-Web-Design/actions/workflows/deploy.yml) again.
+    Until then **Reply by email** opens your own mail program.
+  - **By hand instead:** in Compute > Email Service > Email Routing, turn it on for the domain, turn on subaddressing in its
+    settings, and add a rule that sends `REPLY_ADDRESS` to this site's Worker. Then give the Worker a secret `REPLIES_ON` with the value `yes`.
 - **Trips** start empty, or from a guide's sample plan. A trip belongs to the account that sent
   the request. Without one, it belongs to whoever confirms the client's email address. Clients only
   see it after **Share with the client**.

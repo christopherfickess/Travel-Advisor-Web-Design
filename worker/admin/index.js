@@ -1,6 +1,7 @@
 // The admin API, under /api/account/admin. account/index.js runs it, with the
 // same checks on where a request comes from and how many there are.
 import { ApiError, json } from "../account/http.js";
+import { canReply, sendReply } from "../conversation/index.js";
 import { adminOnly, findAdmin } from "./access.js";
 import { latestActivity, listActivity, noteExport } from "./activity.js";
 import { messageAdvisor, showPlannedTrip, tickTask } from "./client.js";
@@ -19,7 +20,7 @@ async function overview(request, env) {
   if (!admin.ready) return json({ state: "needs-two-steps" });
   const [requests, trips, site, saved, guides, reminders, latest] = await Promise.all([listInquiries(env), listClientTrips(env), readSettings(env), listSaved(env), readGuides(env), listReminders(env), latestActivity(env, 5)]);
   await dropLooseNotes(env);
-  return json({ state: "ok", requests, trips, ...site, ...saved, guides, reminders, latest });
+  return json({ state: "ok", requests, trips, ...site, ...saved, guides, reminders, latest, canReply: canReply(env) });
 }
 
 // What each one does, and its name in the activity list if it changes something.
@@ -29,6 +30,7 @@ const PROTECTED_ROUTES = {
   "GET /api/account/admin/activity": [listActivity],
   "GET /api/account/admin/guides/photo": [showGuidePhoto],
   "POST /api/account/admin/requests/mark": [markInquiry, ({ status }) => `request-${status}`],
+  "POST /api/account/admin/requests/reply": [sendReply, "request-replied"],
   "POST /api/account/admin/requests/delete": [deleteInquiry, "request-deleted"],
   "POST /api/account/admin/trips/create": [createTrip, "trip-created"],
   "POST /api/account/admin/trips/copy": [copyTrip, "trip-created"],

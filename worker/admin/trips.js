@@ -36,7 +36,7 @@ export async function createTrip(request, env, body) {
   const [added] = await env.DB.batch([
     env.DB.prepare("INSERT INTO client_trips (user_id, client_name, client_email, title, travellers, guide, start_date, plan, updated_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM client_trips) < ? RETURNING id")
       .bind(userId, trip.clientName, trip.clientEmail, trip.title, trip.travellers, trip.guide, trip.startDate, JSON.stringify(trip.plan), now(), MOST),
-    env.DB.prepare("UPDATE inquiries SET status = 'planning' WHERE id = ? AND status = 'new'").bind(inquiry?.id ?? 0),
+    env.DB.prepare("UPDATE inquiries SET status = 'planning' WHERE id = ? AND status IN ('new', 'answered')").bind(inquiry?.id ?? 0),
   ]);
   if (!added.results.length) throw new ApiError(400, `There is room for ${MOST} trips. Delete an old one first.`);
   return json({ id: added.results[0].id });

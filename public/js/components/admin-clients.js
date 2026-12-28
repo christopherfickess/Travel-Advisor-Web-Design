@@ -1,13 +1,15 @@
 // The admin page's clients, and the search over everything with its spreadsheets.
 import { html, resolve } from "../core.js";
 import { callAccount } from "../lib/account-api.js";
-import { ago, clientsOf, countdown, matches, spreadsheet, stageOf, today } from "../lib/admin-data.js";
+import { ago, clientsOf, countdown, matches, requestHash, spreadsheet, stageOf, today } from "../lib/admin-data.js";
 import { messageView, tripDates } from "../lib/trip-plan.js";
 import { badge, counted, emptyState, filterBar, guidePhoto, tiles, watchFilters } from "./admin-parts.js";
 import { messageList } from "./client-portal.js";
 
 const MOST_REQUESTS = 500; // as many as the server sends (worker/admin/requests.js)
 const day = (seconds) => new Date(seconds * 1000).toLocaleDateString("en-US", { dateStyle: "medium" });
+// The emails themselves are with the request.
+const emailsOf = (request) => (request.conversation.length ? html`. <a href="${requestHash(request)}">${counted(request.conversation.length, "email")}</a>` : "");
 const clientLink = ({ email }) => `#client=${encodeURIComponent(email)}`;
 
 const clientItem = (client) => html`<li><a href="${clientLink(client)}">${client.name || client.email}</a><span>${client.name ? `${client.email} · ` : ""}${counted(client.requests.length, "request")}, ${counted(client.trips.length, "trip")}</span></li>`;
@@ -98,7 +100,7 @@ export async function showClient(page, email, options) {
     <section class="portal-panel" aria-labelledby="client-requests">
       <h2 id="client-requests">Requests</h2>
       ${client.requests.length
-        ? html`<ul class="admin-links">${client.requests.map((request) => html`<li><a href="#new-trip=${request.id}">Plan ${request.destination || "a trip"}</a><span>${day(request.createdAt)}${request.dates ? `, for ${request.dates}` : ""}</span>${request.message ? html`<p class="trip-notes">${request.message}</p>` : ""}</li>`)}</ul>`
+        ? html`<ul class="admin-links">${client.requests.map((request) => html`<li><a href="#new-trip=${request.id}">Plan ${request.destination || "a trip"}</a><span>${day(request.createdAt)}${request.dates ? `, for ${request.dates}` : ""}${emailsOf(request)}</span>${request.message ? html`<p class="trip-notes">${request.message}</p>` : ""}</li>`)}</ul>`
         : html`<p>No requests in the last 12 months.</p>`}
     </section>
     <section class="portal-panel" aria-labelledby="client-messages">

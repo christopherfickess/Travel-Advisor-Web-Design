@@ -2,6 +2,7 @@
 import { later } from "../account/emails.js";
 import { ApiError, json } from "../account/http.js";
 import { requireSession } from "../account/sessions.js";
+import { exportConversation } from "../conversation/index.js";
 import { emailOwner } from "../owner-email.js";
 import { addMessage, listMessages } from "./messages.js";
 import { messageText, readTrip } from "./plan.js";
@@ -54,11 +55,13 @@ export async function messageAdvisor(request, env, body, ctx) {
 export async function exportPlanning(env, userId) {
   const [trips, inquiries] = await env.DB.batch([
     env.DB.prepare(`SELECT id, title, client_name AS clientName, client_email AS clientEmail, travellers, start_date AS startDate, plan, done, shared FROM client_trips WHERE ${VISIBLE}`).bind(userId),
-    env.DB.prepare("SELECT name, email, destination, dates, travellers, budget, pace, interests, call_time AS callTime, time_zone AS timeZone, message, created_at AS createdAt FROM inquiries WHERE user_id = ?").bind(userId),
+    env.DB.prepare("SELECT id, name, email, destination, dates, travellers, budget, pace, interests, call_time AS callTime, time_zone AS timeZone, message, created_at AS createdAt FROM inquiries WHERE user_id = ?").bind(userId),
   ]);
   const plannedTrips = [];
   for (const { id, shared, ...trip } of trips.results.map(readTrip)) plannedTrips.push({ ...trip, messages: await listMessages(env, id) });
-  return { plannedTrips, requestsWeReceived: inquiries.results.map(({ createdAt, ...rest }) => ({ ...rest, sent: new Date(createdAt * 1000).toISOString() })) };
+  const requestsWeReceived = [];
+  for (const { id, createdAt, ...rest } of inquiries.results) requestsWeReceived.push({ ...rest, sent: new Date(createdAt * 1000).toISOString(), emails: await exportConversation(env, id) });
+  return { plannedTrips, requestsWeReceived };
 }
 
 // For deleting an account. Runs before the account itself goes, because the address is looked up there.
