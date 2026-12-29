@@ -80,7 +80,7 @@ test("a reply is emailed, the answer comes back under the same message, and the 
   assert.deepEqual([message.conversation, message.waiting], [[], false]);
   await reply({ id: message.id, text: " Hi Pat,\r\n<b>thanks</b> " });
   const [first] = sent;
-  assert.deepEqual([first.to, first.from, first.subject, first.headers], [["Pat@example.com"], "Gredin Travel Advisor <site@mail.example.com>", "Re: Your trip request", undefined]);
+  assert.deepEqual([first.to, first.from, first.subject, first.headers], [["Pat@example.com"], "Gredin Travel Advisor <site@mail.example.com>", "Your trip request", undefined]);
   assert.match(first.reply_to, /^answers\+[a-z2-7]{20}@example\.com$/);
   assert.match(first.text, /^Hi Pat,\n<b>thanks<\/b>\n[\s\S]*Pat Lee wrote:\n> Hello <there>$/);
   assert.ok(first.html.includes("&#60;b&#62;thanks") && !first.html.includes("<b>"));
@@ -99,6 +99,7 @@ test("a reply is emailed, the answer comes back under the same message, and the 
 
   await reply({ id: message.id, text: "Friday then?", seen: message.conversation[1].id });
   assert.equal(sent[1].reply_to, first.reply_to, "one address for the whole conversation");
+  assert.equal(sent[1].subject, `Re: ${first.subject}`);
   assert.deepEqual(sent[1].headers, { "In-Reply-To": "<a1@mail.example>", References: "<a1@mail.example>" });
   assert.match(sent[1].text, /^Friday then\?[\s\S]*> Great, see you![\s\S]*> Hi Pat,[\s\S]*> Hello <there>$/);
   assert.ok(!sent[1].text.includes("On Mon, Dec 28, 2026 at"), "quotes aren't quoted again");
