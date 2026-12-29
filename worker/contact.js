@@ -110,7 +110,7 @@ export async function handleContact(request, env) {
     destination: line("destination"), dates: line("dates"), travellers: line("travellers"), budget: line("budget"),
     pace: line("pace"), interests: line("interests"), callTime,
   };
-  await keepInquiry(request, env, { name, email, ...trip, timeZone: line("time-zone"), message: field("message") });
-  const remembered = await rememberRequest(request, env, trip);
+  const receivedId = await keepInquiry(request, env, { name, email, ...trip, timeZone: line("time-zone"), message: field("message") });
+  const remembered = await rememberRequest(request, env, trip, receivedId);
   return reply(200, remembered ? `${THANKS} You can see it in your account.` : THANKS);
 }

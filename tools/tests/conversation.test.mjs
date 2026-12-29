@@ -184,6 +184,79 @@ test("the emails are in the visitor's download, and go with the message", async 
   assert.ok((await receive(sent[0].reply_to, "Still there?")).rejected);
 });
 
+const mine = async (who = "pat") => (await answer(await get("", who))).requests;
+
+test("visitors read the replies in their account and answer there", async () => {
+  const [{ id, inAccount }] = await list();
+  assert.equal(inAccount, true);
+  let [own] = await mine();
+  assert.deepEqual([own.canAnswer, own.unread, own.conversation], [true, false, []]);
+  await reply({ id, text: "Hi Pat" });
+  assert.match(sent[0].text, /or in your account:\nhttps:\S+\/account\/#replies\nYou get it/);
+  assert.match(sent[0].html, /<a href="https:[^"]+\/account\/#replies">https:/);
+  [own] = await mine();
+  assert.equal(own.unread, true);
+  assert.deepEqual(own.conversation.map(({ fromVisitor, text }) => [fromVisitor, text]), [[false, "Hi Pat"]]);
+
+  const seen = own.conversation[0].id;
+  await answer(await post("/requests/read", { id: own.id, seen: seen - 1 }, "pat"));
+  assert.equal((await mine())[0].unread, true, "a reply that wasn't on the page stays unread");
+  await answer(await post("/requests/read", { id: own.id, seen }, "pat"));
+  assert.equal((await mine())[0].unread, false);
+
+  await answer(await post("/requests/answer", { id: own.id, text: " Friday\r\nworks ", seen }, "pat"));
+  const [message] = await list();
+  assert.deepEqual([message.status, message.waiting, message.conversation.at(-1).text], ["new", true, "Friday\nworks"]);
+  assert.deepEqual([ownerEmails.length, ownerEmails[0].subject], [1, "Pat Lee wrote back"]);
+  // Nothing was emailed to us, so there is no email a "Re:" could be about.
+  await reply({ id, text: "Great", seen: message.conversation.at(-1).id });
+  assert.ok(!sent[1].subject.startsWith("Re:"));
+  // Answers by email show up in the account too, without what they quote.
+  await receive(sent[1].reply_to, "Thanks!\n\nOn Dec 28, 2026, at 9:15, Chris <c@example.com> wrote:\n\n> Hi");
+  assert.deepEqual((await mine())[0].conversation.map(({ text }) => text), ["Hi Pat", "Friday\nworks", "Great", "Thanks!"]);
+});
+
+test("nobody can read or answer somebody else's conversation, and answers have limits", async () => {
+  const [{ id }] = await list();
+  await reply({ id, text: "Hi" });
+  const [own] = await mine();
+  assert.deepEqual(await mine("owner"), []);
+  await answer(await post("/requests/answer", { id: own.id, text: "x" }, "owner"), 404);
+  await answer(await post("/requests/answer", { id: own.id, text: "x" }), 401);
+  await answer(await post("/requests/read", { id: own.id, seen: 1e9 }, "owner"));
+  assert.equal((await mine())[0].unread, true);
+  await answer(await post("/requests/answer", { id: own.id, text: " " }, "pat"), 400);
+  await answer(await post("/requests/answer", { id: own.id, text: "x".repeat(5001) }, "pat"), 400);
+  for (let i = 0; i < 20; i++) await answer(await post("/requests/answer", { id: own.id, text: "x" }, "pat"));
+  await answer(await post("/requests/answer", { id: own.id, text: "x" }, "pat"), 429);
+  assert.equal(ownerEmails.length, 20);
+});
+
+test("a conversation leaves the account when either side deletes it", async () => {
+  await contact("pat");
+  const [second, first] = await list();
+  const [newest] = await mine();
+  await answer(await post("/requests/remove", { id: newest.id }, "pat"));
+  await reply({ id: second.id, text: "Hi" });
+  assert.ok(!sent[0].text.includes("account"), "only by email then");
+  await answer(await post("/admin/requests/delete", { id: first.id }, "owner"));
+  const [left] = await mine();
+  assert.deepEqual([left.canAnswer, left.conversation], [false, []]);
+  await answer(await post("/requests/answer", { id: left.id, text: "x" }, "pat"), 404);
+});
+
+test("the migration links what was sent before it", async () => {
+  await contact("pat");
+  await run("UPDATE inquiries SET created_at = created_at - 3600 WHERE id = (SELECT MIN(id) FROM inquiries)");
+  await run("UPDATE trip_requests SET created_at = created_at - 3599 WHERE id = (SELECT MIN(id) FROM trip_requests)");
+  const links = async () => (await env.DB.prepare("SELECT received_id FROM trip_requests ORDER BY id").all()).results.map((row) => row.received_id);
+  const right = await links();
+  await run("UPDATE trip_requests SET received_id = NULL");
+  const file = readdirSync("migrations").find((name) => name.endsWith("_account_replies.sql"));
+  await run(readFileSync(join("migrations", file), "utf8").match(/^UPDATE [^;]+/m)[0]);
+  assert.deepEqual(await links(), right);
+});
+
 test("quoted emails are folded away, and nothing is hidden when in doubt", () => {
   const cases = [
     ["Yes\n\nOn Dec 28, 2026, at 9:15, Chris <c@example.com> wrote:\n\n> Hi", "Yes"],
