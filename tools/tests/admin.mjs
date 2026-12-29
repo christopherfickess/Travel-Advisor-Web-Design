@@ -163,7 +163,7 @@ try {
     await card.locator("textarea").fill("Hi Pat,\n\n<b>gladly</b>.");
     await card.locator(".talk-reply [type=submit]").click();
     await status("Sent to Pat Lee");
-    const reply = await until("the reply", () => clientEmails.find(({ subject }) => subject === "Re: Your trip request"));
+    const reply = await until("the reply", () => clientEmails.find(({ subject }) => subject === "Your trip request"));
     assert.deepEqual(reply.to, ["pat@example.com"]);
     await card.locator(".talk-entry.is-mine", { hasText: "<b>gladly</b>" }).waitFor();
     assert.equal(await page.locator(".admin-tabs .admin-count").count(), 0);

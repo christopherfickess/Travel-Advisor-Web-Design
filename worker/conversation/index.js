@@ -75,7 +75,8 @@ export async function sendReply(request, env, body) {
       from: FROM_NAME,
       to: message.email,
       replyTo: `${mailbox}+${message.reply_key}@${domain}`,
-      subject: `Re: ${SUBJECT}`,
+      // Gmail distrusts a "Re:" on an email that doesn't answer another one.
+      subject: `${earlier.some(({ fromVisitor }) => fromVisitor) ? "Re: " : ""}${SUBJECT}`,
       ...(latest && { headers: { "In-Reply-To": latest, References: latest } }),
       ...emailOf(text, historyOf(message, earlier)),
     });
