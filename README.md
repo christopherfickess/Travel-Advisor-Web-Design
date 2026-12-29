@@ -326,6 +326,9 @@ trips and shares them with clients, and changes the site's settings.
   Cloudflare's Email Routing hands it to `worker/conversation/`, which keeps it under the request and emails you
   that it came. Files aren't kept: the original email is forwarded to `CONTACT_TO`, and so is any answer that can't be saved.
   `worker/conversation/` is the same on the portfolio and Fox & Fern, except for `site.js`.
+  - **In their account:** clients who were signed in when they sent the request also see the replies on their account page, under
+    **Past requests**, and can answer there (20 answers a day at most). Those answers land in the same conversation. Reading and
+    answering there works without Email Routing. Someone who removed the request from their account only gets the emails.
   - **Set up once:** `tools/setup-replies.mjs` does it after each deploy, with the two optional Zone permissions
     in the table above and `RESEND_API_KEY`. It turns on Email Routing for the domain, which adds MX records to it. After adding
     the permissions, run the [Deploy workflow](https://github.com/christopherfickess/Travel-Advisor-Web-Design/actions/workflows/deploy.yml) again.

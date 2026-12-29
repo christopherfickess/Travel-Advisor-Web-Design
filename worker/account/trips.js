@@ -53,15 +53,15 @@ const removeFrom = (table) => async (request, env, body) => {
 export const removeTrip = removeFrom("saved_trips");
 export const removeRequest = removeFrom("trip_requests");
 
-// Called by the contact form after its email is sent. Returns whether it was
-// saved. It never fails, because the request itself has already gone through.
-export async function rememberRequest(request, env, { destination, dates, travellers, budget, pace, interests, callTime }) {
+// Called by the contact form after its email is sent. receivedId is its number in inquiries.
+// Returns whether it was saved. It never fails, because the request itself has already gone through.
+export async function rememberRequest(request, env, { destination, dates, travellers, budget, pace, interests, callTime }, receivedId) {
   try {
     const session = await findSession(request, env);
     if (!session) return false;
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO trip_requests (user_id, destination, dates, travellers, budget, pace, interests, call_time, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .bind(session.user_id, destination, dates, travellers, budget, pace, interests, callTime, now()),
+      env.DB.prepare("INSERT INTO trip_requests (user_id, destination, dates, travellers, budget, pace, interests, call_time, created_at, received_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(session.user_id, destination, dates, travellers, budget, pace, interests, callTime, now(), receivedId ?? null),
       env.DB.prepare("DELETE FROM trip_requests WHERE user_id = ?1 AND id NOT IN (SELECT id FROM trip_requests WHERE user_id = ?1 ORDER BY id DESC LIMIT ?2)").bind(session.user_id, MAX_REQUESTS),
     ]);
     return true;

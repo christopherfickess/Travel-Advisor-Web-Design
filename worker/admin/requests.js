@@ -8,17 +8,19 @@ const MOST = 5000;
 const SHOWN = 500; // also in admin-clients.js
 const STATUSES = ["new", "answered", "planning", "closed"];
 
-// Called by the contact form after its email is sent. It never fails, because the request itself has already gone through.
+// Called by the contact form after its email is sent. Returns the number it is kept under, if it was.
+// It never fails, because the request itself has already gone through.
 export async function keepInquiry(request, env, { name, email, destination, dates, travellers, budget, pace, interests, callTime, timeZone, message }) {
   try {
     const session = await findSession(request, env);
     const time = now();
     const [, added] = await env.DB.batch([
       env.DB.prepare("DELETE FROM inquiries WHERE created_at <= ?").bind(time - KEEP_FOR),
-      env.DB.prepare("INSERT INTO inquiries (user_id, name, email, destination, dates, travellers, budget, pace, interests, call_time, time_zone, message, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM inquiries) < ?")
+      env.DB.prepare("INSERT INTO inquiries (user_id, name, email, destination, dates, travellers, budget, pace, interests, call_time, time_zone, message, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM inquiries) < ? RETURNING id")
         .bind(session?.user_id ?? null, name, email, destination, dates, travellers, budget, pace, interests, callTime, timeZone, message, time, MOST),
     ]);
     if (!added.meta.changes) console.error(`The request was emailed but not saved: there are ${MOST} already.`);
+    return added.results[0]?.id;
   } catch (error) {
     console.error("The request was emailed but not saved:", error.message);
   }

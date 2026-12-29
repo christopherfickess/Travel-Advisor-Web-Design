@@ -3750,7 +3750,7 @@ main > .account {
   list-style: none;
 }
 
-.security-list li {
+.security-list > li {
   padding: 0.9rem 0;
   border-top: 1px solid var(--rule);
 }
@@ -5083,6 +5083,29 @@ gta-trip > .account-status {
   border-top: 0;
 }
 
+.account .account-talk {
+  margin-top: 0.75rem;
+}
+
+.account-talk form {
+  margin-top: 1.25rem;
+}
+
+.talk-new {
+  margin-left: 0.5rem;
+  padding: 0.15rem 0.65rem;
+  border-radius: 999px;
+  background: #f8e8c3;
+  color: #5c4205;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.account .talk-notice {
+  margin-top: 0.35rem;
+  font-weight: 600;
+}
+
 .account .talk-reply {
   margin-top: 1.25rem;
   padding-top: 0;
@@ -5099,7 +5122,7 @@ gta-trip > .account-status {
   display: none;
 }
 
-.talk-reply form {
+:is(.account-talk, .talk-reply) form {
   display: grid;
   justify-items: start;
   gap: 1rem;
