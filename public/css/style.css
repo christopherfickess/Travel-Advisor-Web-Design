@@ -175,6 +175,7 @@ gta-facts,
 gta-seasons,
 gta-destination,
 gta-destination-grid,
+gta-destination-picks,
 gta-guide,
 gta-photo-hero,
 gta-day-trips,
@@ -211,6 +212,16 @@ gta-itinerary:not(:has(*)) {
 /* ---------- header ---------- */
 /* The host element is what sticks: sticky only works relative to the
    parent, and the inner <header> fills this host exactly. */
+/* Above the header. It scrolls away and the header stays. */
+.demo-bar {
+  padding: 0.45rem var(--gutter);
+  background: var(--ink);
+  color: var(--mist);
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  text-align: center;
+}
+
 gta-header {
   position: sticky;
   top: 0;
@@ -2052,43 +2063,6 @@ main > .pills-row {
   max-width: 60ch;
 }
 
-/* quote block */
-main > .quote {
-  padding-top: 0;
-}
-
-.quote-block {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.5rem 2.5rem;
-  padding: clamp(1.75rem, 1rem + 3vw, 3rem);
-  border-radius: 18px;
-  background: var(--ink);
-  color: var(--mist);
-}
-
-.quote-block h2 {
-  font-size: var(--t-xl);
-}
-
-.quote-points {
-  display: grid;
-  gap: 0.4rem;
-  margin: 1rem 0 0;
-  padding: 0;
-  list-style: none;
-  color: #c3cfcb;
-}
-
-.quote-points li::before {
-  content: "\2713";
-  margin-right: 0.6rem;
-  font-family: system-ui, sans-serif;
-  color: var(--saffron);
-}
-
 /* footer: the destinations as stops along a route (same dots as the itinerary) */
 gta-footer {
   background: var(--paper);
@@ -2411,9 +2385,6 @@ gta-header.is-open .menu-icon i:last-child {
     padding-right: 0;
   }
 
-  .quote-block .btn {
-    width: 100%;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2860,10 +2831,6 @@ gta-months {
   object-position: 50% 40%;
 }
 
-[data-backdrop="quote"] {
-  object-position: 60% 60%;
-}
-
 [data-backdrop="contact"] {
   object-position: 50% 50%;
 }
@@ -2934,8 +2901,7 @@ main > .has-backdrop,
   --scrim: linear-gradient(rgba(12, 24, 30, 0.64), rgba(12, 24, 30, 0.64));
 }
 
-.has-backdrop .steps p,
-.has-backdrop .quote-points {
+.has-backdrop .steps p {
   color: #e6ecea;
 }
 
@@ -3117,7 +3083,7 @@ gta-portal:not(:has(*)) {
 }
 
 gta-portal-preview:not(:has(*)) {
-  min-height: 420px;
+  min-height: 280px;
 }
 
 .portal-demo {
@@ -3421,6 +3387,7 @@ gta-portal-preview:not(:has(*)) {
 
 /* On paper: the plan and the bookings, nothing else. */
 @media print {
+  .demo-bar,
   body:has(gta-portal) gta-header,
   body:has(gta-portal) gta-footer,
   .portal-actions,
@@ -3504,11 +3471,6 @@ gta-about {
   margin-top: 0.35rem;
   font-size: var(--t-sm);
   font-style: italic;
-}
-
-main > .fees {
-  border-top: 0;
-  padding-top: 0;
 }
 
 @media (max-width: 860px) {
@@ -5135,4 +5097,240 @@ gta-trip > .account-status {
 .admin-card:focus {
   outline: 2px solid var(--petrol);
   outline-offset: 3px;
+}
+
+/* ==========================================================
+   v3.4 - a shorter home page.
+   ========================================================== */
+.see-all {
+  margin-top: 1.5rem;
+}
+
+.included-halves {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2.5rem clamp(2rem, 1rem + 4vw, 5rem);
+  margin-top: 2rem;
+}
+
+.included-halves h2 {
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--rule);
+  font-size: var(--t-lg);
+}
+
+.included-halves .included-list {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  margin-top: 1.25rem;
+}
+
+/* Links from the home page to pages of their own. */
+.more {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+  border-top: 1px solid var(--rule);
+}
+
+.more-link {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  padding: 1.4rem 3.5rem 1.4rem 1.4rem;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.more-link:hover {
+  border-color: var(--petrol);
+}
+
+.more-link::after {
+  content: "\2192";
+  position: absolute;
+  top: 1.4rem;
+  right: 1.4rem;
+  font-family: system-ui, sans-serif;
+  color: var(--petrol);
+}
+
+.more-title {
+  font-family: var(--serif);
+  font-size: var(--t-lg);
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.more-text {
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
+}
+
+.call-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem 2.5rem;
+}
+
+.call-band p {
+  margin-top: 0.75rem;
+  max-width: 44ch;
+}
+
+main > .page-head + :is(.included, .faq-section) {
+  padding-top: 2rem;
+  border-top: 0;
+}
+
+.page-call {
+  margin-top: 2.5rem;
+}
+
+.form-more {
+  border-bottom: 1px solid var(--rule);
+}
+
+.form-more summary {
+  position: relative;
+  padding: 0 2rem 1.25rem 0;
+  font-family: var(--serif);
+  font-size: var(--t-lg);
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+}
+
+.form-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.form-more summary::after {
+  content: "+";
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-weight: 300;
+  color: var(--petrol);
+}
+
+.form-more[open] summary::after {
+  content: "\2212";
+}
+
+.form-more summary span {
+  display: block;
+  margin-top: 0.2rem;
+  font-family: var(--display);
+  font-size: var(--t-sm);
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.form-more .form-step {
+  border-bottom: 0;
+}
+
+@media (max-width: 860px) {
+  .included-halves,
+  .more {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  /* Cards in one row. The next one shows at the edge, so it is clear there is more. */
+  .swipe {
+    display: flex;
+    gap: 0.75rem;
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 0 var(--gutter) 0.5rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding: 0 var(--gutter);
+    scrollbar-width: none;
+  }
+
+  .swipe::-webkit-scrollbar {
+    display: none;
+  }
+
+  .swipe > * {
+    flex: 0 0 82%;
+    scroll-snap-align: start;
+  }
+
+  .swipe .destination {
+    height: 100%;
+  }
+}
+
+/* How it works: each step opens with a tap. */
+.steps summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  list-style: none;
+  cursor: pointer;
+}
+
+.steps summary::-webkit-details-marker {
+  display: none;
+}
+
+.steps summary::after {
+  content: "+";
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-weight: 300;
+  line-height: 1;
+  color: var(--saffron);
+}
+
+.steps details[open] summary::after {
+  content: "\2212";
+}
+
+@media (max-width: 560px) {
+  .steps {
+    gap: 0;
+  }
+
+  /* The number sits beside the title, so a closed step is one line. */
+  .steps li {
+    display: grid;
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+    align-items: baseline;
+    padding-top: 0;
+    border-top-width: 1px;
+  }
+
+  .steps li:last-child {
+    border-bottom: 1px solid var(--saffron);
+  }
+
+  .steps li::before {
+    margin-bottom: 0;
+  }
+
+  .steps summary {
+    padding: 1rem 0;
+  }
+
+  .steps h3 {
+    margin-bottom: 0;
+  }
+
+  .steps details p {
+    padding: 0 1.5rem 1.1rem 0;
+  }
 }

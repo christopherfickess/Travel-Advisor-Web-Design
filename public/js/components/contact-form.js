@@ -9,6 +9,8 @@ export class ContactForm {
       event.preventDefault();
       this.send();
     });
+    // The browser can't point at a mistake inside a closed "Add more details".
+    form.addEventListener("invalid", (event) => event.target.closest("details")?.setAttribute("open", ""), true);
   }
 
   static attach(selector = "form.contact-form") {
@@ -32,7 +34,7 @@ export class ContactForm {
     return this;
   }
 
-  // Guide pages link to "?to=Paris#contact"; fill "Where to" with it.
+  // Guide pages link to "contact/?to=Paris"; fill "Where to" with it.
   prefillFromQuery(param = "to", field = "destination") {
     const value = new URLSearchParams(window.location.search).get(param);
     const input = this.form.elements[field];

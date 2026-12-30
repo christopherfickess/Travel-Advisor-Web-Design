@@ -106,7 +106,7 @@ export class ClientPortal extends Component {
       ${tripPortal(trip, { send: "Add message" })}
       <section class="portal-cta">
         <h2>Want a page like this for your trip?</h2>
-        <a class="btn" href="${link("#contact")}">Book a free planning call</a>
+        <a class="btn" href="${link("contact/")}">Book a free planning call</a>
       </section>
     `;
   }
@@ -127,7 +127,7 @@ export class ClientPortal extends Component {
 }
 
 // <gta-portal-preview data-from="sampleTrip">
-// A few bookings from the sample portal, for the home page.
+// Two bookings from the sample portal, for the home page.
 export class PortalPreview extends Component {
   static tag = "gta-portal-preview";
 
@@ -136,7 +136,7 @@ export class PortalPreview extends Component {
       <div class="portal-panel">
         <p class="portal-preview-title">${trip.title}<span>${trip.dates}</span></p>
         <p class="portal-count">${confirmedCount(trip.bookings)} of ${trip.bookings.length} bookings confirmed</p>
-        <ul class="booking-list">${trip.bookings.slice(3, 7).map(bookingRow)}</ul>
+        <ul class="booking-list">${trip.bookings.slice(5, 7).map(bookingRow)}</ul>
         <p class="portal-preview-note">A made-up trip, for show.</p>
       </div>
     `;

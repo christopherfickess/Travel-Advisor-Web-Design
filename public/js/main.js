@@ -9,12 +9,12 @@ import { ItineraryCard } from "./components/itinerary-card.js";
 import { StepList } from "./components/step-list.js";
 import { DefinitionList, IncludedList, PlaceList, FactList } from "./components/definition-list.js";
 import { SeasonChart } from "./components/season-chart.js";
-import { DestinationCard, DestinationGrid } from "./components/destination-card.js";
+import { DestinationCard, DestinationGrid, DestinationPicks } from "./components/destination-card.js";
 import { GuidePage } from "./components/guide-page.js";
 import { PhotoHero } from "./components/photo-hero.js";
 import { DayTrips } from "./components/day-trips.js";
 import { PhotoGallery } from "./components/photo-gallery.js";
-import { ProofStrip, DestinationPills, Faq, FeaturedTrips, About, FeesNote, QuoteBlock } from "./components/home-extras.js";
+import { ProofStrip, DestinationPills, Faq, FeaturedTrips, About, FeesNote } from "./components/home-extras.js";
 import { MonthPicker, Testimonials, NoteList, NotePage, Essentials } from "./components/explore.js";
 import { ClientPortal, PortalPreview } from "./components/client-portal.js";
 import { SaveTrip } from "./components/save-trip.js";
@@ -36,6 +36,7 @@ setStore(content);
   SeasonChart,
   DestinationCard,
   DestinationGrid,
+  DestinationPicks,
   GuidePage,
   PhotoHero,
   DayTrips,
@@ -46,7 +47,6 @@ setStore(content);
   FeaturedTrips,
   About,
   FeesNote,
-  QuoteBlock,
   MonthPicker,
   Testimonials,
   NoteList,

@@ -53,7 +53,7 @@ export class FeaturedTrips extends Component {
     const places = resolve("destinations");
     const regions = resolve("regions");
     return html`
-      <div class="trip-grid">
+      <div class="trip-grid swipe">
         ${slugs.map((slug) => {
           const place = places[slug];
           const region = regions.find((r) => r.key === place.region);
@@ -108,26 +108,5 @@ export class FeesNote extends Component {
 
   render(note) {
     return note ? html`<p class="fees-note">${note}</p>` : "";
-  }
-}
-
-// <gta-quote data-from="quote">
-// A closing call to action with what you get.
-export class QuoteBlock extends Component {
-  static tag = "gta-quote";
-
-  render(quote) {
-    return html`
-      <div class="quote-block has-backdrop">
-        ${new Photo(resolve("backdrops.quote")).backdrop("quote")}
-        <div>
-          <h2>${quote.title}</h2>
-          <ul class="quote-points">
-            ${quote.points.map((point) => html`<li>${point}</li>`)}
-          </ul>
-        </div>
-        <a class="btn btn-light" href="${link(quote.cta.href)}">${quote.cta.label}</a>
-      </div>
-    `;
   }
 }

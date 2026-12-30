@@ -336,7 +336,7 @@ export class AccountPage extends AccountView {
     return html`
       <section class="portal-panel" aria-labelledby="requests-title">
         <h2 id="requests-title">Past requests</h2>
-        ${requests.length ? "" : html`<p>Planning calls you ask for while signed in show up here, with the replies. <a href="${link("#contact")}">Book a free planning call</a>.</p>`}
+        ${requests.length ? "" : html`<p>Planning calls you ask for while signed in show up here, with the replies. <a href="${link("contact/")}">Book a free planning call</a>.</p>`}
         <ul class="security-list">
           ${requests.map(
             (request, index) => html`

@@ -91,8 +91,8 @@ export class SiteHeader extends Component {
 
   // The phone menu covers the screen, so the page behind it shouldn't scroll.
   open() {
-    // The menu starts right under the header, whatever its height.
-    this.style.setProperty("--head-h", `${this.offsetHeight}px`);
+    // The menu starts right under the header, whatever its height and with the demo bar above it or not.
+    this.style.setProperty("--head-h", `${this.getBoundingClientRect().bottom}px`);
     this.classList.add("is-open");
     document.body.classList.add("menu-open");
     this.coverPage(true);

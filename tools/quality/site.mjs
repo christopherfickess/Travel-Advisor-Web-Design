@@ -5,8 +5,8 @@ import { BUILT_IN_RATES } from "../../public/js/lib/currency.js";
 
 export const SITE = {
   name: "Gredin Travel Advisor",
-  // One page per kind of page: front, listing, guide, notes, note, essentials, sample portal.
-  lighthouse: ["/", "/destinations/", "/destinations/paris/", "/field-notes/", "/field-notes/nassau-without-a-car/", "/packing/", "/sample-trip/"],
+  // One page per kind of page: front, listing, guide, notes, note, essentials, sample portal, form.
+  lighthouse: ["/", "/destinations/", "/destinations/paris/", "/field-notes/", "/field-notes/nassau-without-a-car/", "/packing/", "/sample-trip/", "/contact/"],
   minimum: { performance: 0.75 },
   // Links whose # part is read by a script (js/components/account-page.js), so no element has that id.
   scriptAnchors: ["/account/#sign-up", "/account/#sign-in"],

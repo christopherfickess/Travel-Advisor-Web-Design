@@ -78,7 +78,7 @@ test("a missing inbox or a failed send is reported as an error", async (context)
 });
 
 test("the form's hidden field is the one checked here, and isn't a name browsers autofill", () => {
-  const page = readFileSync(new URL("../../public/index.html", import.meta.url), "utf8");
+  const page = readFileSync(new URL("../../public/contact/index.html", import.meta.url), "utf8");
   const hiddenField = page.match(/class="honeypot"[\s\S]*?name="([^"]+)"/)[1];
   assert.equal(hiddenField, "bot-field");
 });

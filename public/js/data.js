@@ -50,12 +50,12 @@ export const content = {
       { label: "How it works", href: "#how" },
       { label: "Sample trips", href: "#trips" },
       { label: "Client page", href: "sample-trip/" },
-      { label: "What's included", href: "#included" },
-      { label: "Questions", href: "#faq" },
+      { label: "What's included", href: "included/" },
+      { label: "Questions", href: "questions/" },
       { label: "Field notes", href: "field-notes/" },
     ],
     account: { label: "Your account", href: "account/", signIn: "Sign in", signUp: "Sign up", signOut: "Sign out" },
-    cta: { label: "Book a call", href: "#contact" },
+    cta: { label: "Book a call", href: "contact/" },
     // The fixed bar at the bottom of phone screens. To offer calling or
     // texting, add { label: "Call", href: "tel:+15555550100" } and
     // { label: "Text", href: "sms:+15555550100" } here (a placeholder
@@ -63,7 +63,7 @@ export const content = {
     actionBar: [
       { label: "Destinations", href: "destinations/" },
       { label: "How it works", href: "#how" },
-      { label: "Book a call", href: "#contact", primary: true },
+      { label: "Book a call", href: "contact/", primary: true },
     ],
     footnote: "A design template by Chris Fickess. The business is a placeholder; destination details were checked in November 2026.",
     links: [
@@ -98,13 +98,17 @@ export const content = {
   },
 
   steps: [
-    { title: "Planning call", text: "Thirty minutes on where, when, budget, and pace: how early you like to start and how much you want to see." },
+    { title: "Start with a call", text: "Thirty minutes on where, when, budget, and pace: how early you like to start and how much you want to see." },
     { title: "Draft itinerary", text: "Within a week you get a day-by-day plan with stays, travel times, and reservations to make. Revise it as often as you need." },
     { title: "Bookings", text: "Flights, hotels, transfers, and tours get booked and confirmed, with every confirmation on your own trip page." },
     { title: "While you're away", text: "One contact for delays, changes, and where to eat tonight. You message, your advisor sorts it out." },
   ],
 
   proof: countGuides(destinationOrder),
+
+  // The four guides under Destinations on the home page. They differ from the
+  // sample trips below, so the page shows each place once.
+  homeDestinations: ["london", "barcelona", "curacao", "san-diego"],
 
   // Guides shown as sample trips on the home page.
   featuredTrips: ["paris", "new-york", "antigua"],
@@ -134,8 +138,8 @@ export const content = {
     { term: "The trip itself", text: "Paid directly to the airlines, hotels, and tour companies, so you see every price." },
   ],
 
-  // The questions people hesitate over. How the service works is already in
-  // steps above and the cost in fees below, so they aren't repeated here.
+  // The questions people hesitate over. How the service works is in steps
+  // and the cost in fees above, so they aren't repeated here.
   faq: [
     { q: "Who holds my money?", a: "The airlines, hotels, and tour companies do. You pay them directly by card, so the bookings are in your name and your card's protections apply." },
     { q: "What if I have to cancel?", a: "Each booking follows its own provider's rules. Your plan shows the last day to cancel each one for free, and your advisor handles the cancellations for you." },
@@ -143,12 +147,6 @@ export const content = {
     { q: "Can you plan somewhere without a guide here?", a: "Ask on the call. If we don't know a place well enough to plan it properly, we'll say so." },
     { q: "What happens to the details I send?", a: "They come to us and are used only to plan your trip. The privacy page says exactly what is collected.", link: { label: "Read the privacy page", href: "privacy/" } },
   ],
-
-  quote: {
-    title: "Ready to plan the trip?",
-    points: ["A day-by-day plan within a week", "Every booking on one page", "Someone to message while you travel"],
-    cta: { label: "Book a free planning call", href: "#contact" },
-  },
 
   privacy: [
     { term: "What the form collects", text: "Your name, your email address, and whatever you choose to tell us about the trip." },

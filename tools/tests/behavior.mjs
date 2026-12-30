@@ -117,11 +117,23 @@ try {
     await page.waitForFunction(() => !document.querySelector("main").inert, null, { timeout: 5000 });
     await t.done(); ok("phone menu keeps the keyboard inside, and lets go when closed or when the screen widens");
   }
+  // ---------- how it works ----------
+  {
+    const t = await open("/");
+    const { page } = t;
+    const steps = () => page.$$eval(".steps details", (all) => all.map((step) => step.open));
+    assert.deepEqual(await steps(), [true, true, true, true], "a wide screen shows every step");
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.waitForFunction(() => !document.querySelector(".steps details[open]"), null, { timeout: 5000 });
+    await page.click(".steps summary >> nth=1");
+    assert.deepEqual(await steps(), [false, true, false, false], "a tap opens one step");
+    await t.done(); ok("how it works: steps are closed on phones and open with a tap");
+  }
   // ---------- content without scripts, and missing pages ----------
   {
     const ctx = await browser.newContext({ javaScriptEnabled: false });
     const page = await ctx.newPage();
-    for (const [path, text] of [["/", "Who holds my money?"], ["/destinations/paris/", "Where to stay and wander"], ["/field-notes/seattle-by-light-rail/", "Westlake"], ["/privacy/", "What the form collects"]]) {
+    for (const [path, text] of [["/", "How it works"], ["/questions/", "Who holds my money?"], ["/included/", "What you pay"], ["/contact/", "Roughly when"], ["/destinations/paris/", "Where to stay and wander"], ["/field-notes/seattle-by-light-rail/", "Westlake"], ["/privacy/", "What the form collects"]]) {
       await page.goto(BASE + path);
       assert.ok(await page.getByText(text).first().isVisible(), `${path} shows its content without scripts`);
       assert.equal(await page.locator("h1").count(), 1, path);
@@ -165,7 +177,7 @@ try {
   }
   // ---------- contact form ----------
   {
-    const t = await open("/?to=Paris");
+    const t = await open("/contact/?to=Paris");
     const { page } = t;
     let answer = { status: 502, body: "The message could not be sent." };
     const posted = [];
@@ -175,10 +187,13 @@ try {
     await submit.click();
     assert.equal(posted.length, 0, "an empty form is not sent");
     await page.fill("[name=name]", "Pat Lee"); await page.fill("[name=email]", "pat@example.com");
+    await page.click(".form-more summary");
     await page.check("[name=pace][value=Slow]"); await page.check("[name=interests][value=Food]"); await page.check("[name=interests][value=Beaches]");
     await page.selectOption("[name=call-time]", { index: 1 });
     await page.fill("[name=call-day]", "2020-01-01");
+    await page.click(".form-more summary");
     await submit.click();
+    assert.ok(await page.isVisible("[name=call-day]"), "a mistake inside the closed details opens them");
     assert.equal(posted.length, 0, "a call day in the past is not sent");
     await page.fill("[name=call-day]", await page.getAttribute("[name=call-day]", "min"));
     await submit.click();
