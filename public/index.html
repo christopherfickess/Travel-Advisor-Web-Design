@@ -46,7 +46,7 @@
         <h1 data-setting="headline">Trips planned by a person who has been there.</h1>
         <p class="lede" data-setting="intro">Tell us where you want to go and how you like to travel. You get a day-by-day plan, every booking handled, and someone to message when a flight gets cancelled.</p>
         <div class="hero-actions">
-          <a class="btn" href="#contact">Book a free planning call</a>
+          <a class="btn" href="./contact/">Book a free planning call</a>
           <a class="btn btn-ghost" href="./destinations/">Browse destinations</a>
         </div>
         <a class="scroll-cue" href="#how">Scroll to explore <span aria-hidden="true">&darr;</span></a>
@@ -80,6 +80,7 @@
         <h2 id="dest-title">Destinations</h2>
         <p>Places we know well, each with a full guide: when to go, where to stay, and a sample plan.</p>
       </div>
+      <gta-pills data-from="destinationOrder"></gta-pills>
       <gta-destination-picks data-from="destinationOrder"></gta-destination-picks>
     </section>
 
@@ -100,128 +101,24 @@
       <gta-testimonials data-from="testimonials"></gta-testimonials>
     </section>
 
-    <section class="included" id="included" aria-labelledby="included-title">
-      <h2 id="included-title">What you get and what you pay</h2>
-      <div class="included-halves">
-        <div>
-          <h3>What's included</h3>
-          <gta-included data-from="included"></gta-included>
-        </div>
-        <div id="fees">
-          <h3>What you pay</h3>
-          <gta-fees-note data-from="feesNote"></gta-fees-note>
-          <gta-included data-from="fees"></gta-included>
-        </div>
-      </div>
+    <section class="more" aria-label="Before you book">
+      <a class="more-link" id="included" href="./included/">
+        <span class="more-title">What you get and what you pay</span>
+        <span class="more-text">What's included in every trip, and what the planning costs.</span>
+      </a>
+      <a class="more-link" id="faq" href="./questions/">
+        <span class="more-title">Questions</span>
+        <span class="more-text">Who holds your money, cancelling, travel insurance and more.</span>
+      </a>
     </section>
 
-    <section class="faq-section" id="faq" aria-labelledby="faq-title">
-      <h2 id="faq-title">Questions</h2>
-      <gta-faq data-from="faq"></gta-faq>
-    </section>
-
-    <section class="contact has-backdrop" id="contact" aria-labelledby="contact-title">
+    <section class="call-band has-backdrop" id="contact" aria-labelledby="contact-title">
       <img class="backdrop" data-backdrop="contact" src="/img/new-york/nyc-central-park-960.webp" srcset="/img/new-york/nyc-central-park-640.webp 640w, /img/new-york/nyc-central-park-960.webp 960w, /img/new-york/nyc-central-park-1600.webp 1600w" sizes="(max-width: 860px) 160vw, 100vw" width="1600" height="844" alt="" loading="lazy" decoding="async" />
-      <div class="contact-copy">
-        <h2 id="contact-title">Book a free planning call</h2>
-        <p>Share a rough idea of the trip. Only your name and email are needed, and you can add a time that suits you.</p>
-        <p class="contact-next">We confirm the time by email within two business days, or suggest the nearest one that is free.</p>
+      <div>
+        <h2 id="contact-title">Tell us about your trip</h2>
+        <p>Share a rough idea and we'll set up a free planning call.</p>
       </div>
-      <form class="contact-form" method="POST" action="/api/contact">
-        <p class="honeypot"><label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off" /></label></p>
-        <fieldset class="form-step">
-          <legend>The trip and you</legend>
-          <div class="field-row">
-            <label class="field">
-              <span>Where to</span>
-              <input type="text" name="destination" placeholder="Paris, or not sure yet" />
-            </label>
-            <label class="field">
-              <span>Roughly when</span>
-              <input type="text" name="dates" placeholder="Late June, about a week" />
-            </label>
-          </div>
-          <div class="field-row">
-            <label class="field">
-              <span>Name</span>
-              <input type="text" name="name" autocomplete="name" required />
-            </label>
-            <label class="field">
-              <span>Email</span>
-              <input type="email" name="email" autocomplete="email" required />
-            </label>
-          </div>
-          <input type="hidden" name="time-zone" />
-        </fieldset>
-        <details class="form-more">
-          <summary>Add more details <span>Budget, pace, interests, a time for the call</span></summary>
-          <div class="form-step">
-          <div class="field-row">
-            <label class="field">
-              <span>Who's going</span>
-              <select name="travellers">
-              <option value="">Not sure yet</option>
-              <option>Just me</option>
-              <option>Two of us</option>
-              <option>Family with children</option>
-              <option>Group of friends</option>
-              </select>
-            </label>
-            <label class="field">
-              <span>Budget per person, without flights</span>
-              <select name="budget">
-              <option value="">Not sure yet</option>
-              <option>Under $1,500</option>
-              <option>$1,500 to $3,000</option>
-              <option>$3,000 to $5,000</option>
-              <option>Over $5,000</option>
-              </select>
-            </label>
-          </div>
-          <div class="choice-group" role="radiogroup" aria-labelledby="pace-label">
-            <p class="choice-label" id="pace-label">Pace</p>
-            <div class="choices">
-              <label class="choice"><input type="radio" name="pace" value="Slow" /><span>Slow</span></label>
-              <label class="choice"><input type="radio" name="pace" value="Balanced" /><span>Balanced</span></label>
-              <label class="choice"><input type="radio" name="pace" value="See it all" /><span>See it all</span></label>
-            </div>
-          </div>
-          <div class="choice-group" role="group" aria-labelledby="interests-label">
-            <p class="choice-label" id="interests-label">What you'd like more of</p>
-            <div class="choices">
-              <label class="choice"><input type="checkbox" name="interests" value="Food" /><span>Food</span></label>
-              <label class="choice"><input type="checkbox" name="interests" value="Museums" /><span>Museums</span></label>
-              <label class="choice"><input type="checkbox" name="interests" value="Beaches" /><span>Beaches</span></label>
-              <label class="choice"><input type="checkbox" name="interests" value="Theatre and music" /><span>Theatre and music</span></label>
-              <label class="choice"><input type="checkbox" name="interests" value="Walking" /><span>Walking</span></label>
-              <label class="choice"><input type="checkbox" name="interests" value="Day trips" /><span>Day trips</span></label>
-            </div>
-          </div>
-          <label class="field">
-            <span>Anything else</span>
-            <textarea name="message" rows="3" placeholder="Must-sees, mobility needs, a birthday"></textarea>
-          </label>
-          <div class="field-row">
-            <label class="field">
-              <span>Best day for a call</span>
-              <input type="date" name="call-day" />
-            </label>
-            <label class="field">
-              <span>Best time</span>
-              <select name="call-time">
-              <option value="">Any time</option>
-              <option>Morning (9 to 12)</option>
-              <option>Afternoon (12 to 5)</option>
-              <option>Evening (5 to 8)</option>
-              </select>
-            </label>
-          </div>
-          </div>
-        </details>
-        <p class="form-note">Your details are only used to plan your trip. <a href="./privacy/">Privacy</a></p>
-        <button class="btn" type="submit">Request a planning call</button>
-        <p class="form-status" role="status"></p>
-      </form>
+      <a class="btn btn-light" href="./contact/">Book a free planning call</a>
     </section>
   </main>
 

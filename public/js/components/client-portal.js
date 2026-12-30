@@ -106,7 +106,7 @@ export class ClientPortal extends Component {
       ${tripPortal(trip, { send: "Add message" })}
       <section class="portal-cta">
         <h2>Want a page like this for your trip?</h2>
-        <a class="btn" href="${link("#contact")}">Book a free planning call</a>
+        <a class="btn" href="${link("contact/")}">Book a free planning call</a>
       </section>
     `;
   }

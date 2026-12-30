@@ -5,7 +5,7 @@ import { Seasons } from "../lib/seasons.js";
 // where it is, intro, key facts, and the call to action. Shared by the
 // plain colour hero (GuidePage) and the photo hero (PhotoHero).
 export function planHref(place) {
-  return link(`?to=${encodeURIComponent(place.name)}#contact`);
+  return link(`contact/?to=${encodeURIComponent(place.name)}`);
 }
 
 export function guideIntro(place) {

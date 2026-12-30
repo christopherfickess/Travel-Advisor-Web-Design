@@ -50,12 +50,12 @@ export const content = {
       { label: "How it works", href: "#how" },
       { label: "Sample trips", href: "#trips" },
       { label: "Client page", href: "sample-trip/" },
-      { label: "What's included", href: "#included" },
-      { label: "Questions", href: "#faq" },
+      { label: "What's included", href: "included/" },
+      { label: "Questions", href: "questions/" },
       { label: "Field notes", href: "field-notes/" },
     ],
     account: { label: "Your account", href: "account/", signIn: "Sign in", signUp: "Sign up", signOut: "Sign out" },
-    cta: { label: "Book a call", href: "#contact" },
+    cta: { label: "Book a call", href: "contact/" },
     // The fixed bar at the bottom of phone screens. To offer calling or
     // texting, add { label: "Call", href: "tel:+15555550100" } and
     // { label: "Text", href: "sms:+15555550100" } here (a placeholder
@@ -63,7 +63,7 @@ export const content = {
     actionBar: [
       { label: "Destinations", href: "destinations/" },
       { label: "How it works", href: "#how" },
-      { label: "Book a call", href: "#contact", primary: true },
+      { label: "Book a call", href: "contact/", primary: true },
     ],
     footnote: "A design template by Chris Fickess. The business is a placeholder; destination details were checked in November 2026.",
     links: [
@@ -138,8 +138,8 @@ export const content = {
     { term: "The trip itself", text: "Paid directly to the airlines, hotels, and tour companies, so you see every price." },
   ],
 
-  // The questions people hesitate over. How the service works is already in
-  // steps above and the cost in fees below, so they aren't repeated here.
+  // The questions people hesitate over. How the service works is in steps
+  // and the cost in fees above, so they aren't repeated here.
   faq: [
     { q: "Who holds my money?", a: "The airlines, hotels, and tour companies do. You pay them directly by card, so the bookings are in your name and your card's protections apply." },
     { q: "What if I have to cancel?", a: "Each booking follows its own provider's rules. Your plan shows the last day to cancel each one for free, and your advisor handles the cancellations for you." },

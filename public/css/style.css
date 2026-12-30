@@ -2821,10 +2821,6 @@ gta-months {
   object-position: 50% 40%;
 }
 
-[data-backdrop="quote"] {
-  object-position: 60% 60%;
-}
-
 [data-backdrop="contact"] {
   object-position: 50% 50%;
 }
@@ -5106,7 +5102,7 @@ gta-trip > .account-status {
   margin-top: 2rem;
 }
 
-.included-halves h3 {
+.included-halves h2 {
   padding-bottom: 0.75rem;
   border-bottom: 1px solid var(--rule);
   font-size: var(--t-lg);
@@ -5116,6 +5112,74 @@ gta-trip > .account-status {
   grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
   margin-top: 1.25rem;
+}
+
+/* Links from the home page to pages of their own. */
+.more {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+  border-top: 1px solid var(--rule);
+}
+
+.more-link {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  padding: 1.4rem 3.5rem 1.4rem 1.4rem;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.more-link:hover {
+  border-color: var(--petrol);
+}
+
+.more-link::after {
+  content: "\2192";
+  position: absolute;
+  top: 1.4rem;
+  right: 1.4rem;
+  font-family: system-ui, sans-serif;
+  color: var(--petrol);
+}
+
+.more-title {
+  font-family: var(--serif);
+  font-size: var(--t-lg);
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.more-text {
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
+}
+
+.call-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem 2.5rem;
+}
+
+.call-band p {
+  margin-top: 0.75rem;
+  max-width: 44ch;
+}
+
+main > .page-head + :is(.included, .faq-section) {
+  padding-top: 2rem;
+  border-top: 0;
+}
+
+.page-call {
+  margin-top: 2.5rem;
 }
 
 .form-more {
@@ -5169,7 +5233,8 @@ gta-trip > .account-status {
 }
 
 @media (max-width: 860px) {
-  .included-halves {
+  .included-halves,
+  .more {
     grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -155,7 +155,7 @@ export class AdminPage extends AccountView {
         icon: "requests",
         title: "No requests yet",
         text: "When someone fills in the contact form, you get an email and the request shows up here. From it you can answer, or start their trip with everything they told you filled in.",
-        actions: html`<a class="btn btn-small" href="${link("#contact")}">See the contact form</a><a class="btn btn-small btn-ghost" href="#replies">Prepare your answers</a>`,
+        actions: html`<a class="btn btn-small" href="${link("contact/")}">See the contact form</a><a class="btn btn-small btn-ghost" href="#replies">Prepare your answers</a>`,
       })}
       ${filterBar(Object.entries(STATUS), requests.map(({ status }) => status))}
       <ul class="admin-list">${requests.map((request, index) => this.requestCard(request, index))}</ul>

@@ -482,7 +482,7 @@ try {
   {
     // The email is only written to a local file by wrangler dev.
     const { page, heading } = phone;
-    await page.goto(`${BASE}/?to=Paris`);
+    await page.goto(`${BASE}/contact/?to=Paris`);
     await page.fill("[name=name]", "Pat Lee");
     await page.fill("[name=email]", "pat@example.com");
     await page.click(".contact-form [type=submit]");

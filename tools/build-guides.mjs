@@ -2,7 +2,8 @@
 // Writes the pages that are generated from the data in public/js:
 //   public/destinations/index.html        (all destinations)
 //   public/destinations/<slug>/index.html (one guide each)
-//   public/field-notes/, public/packing/, public/sample-trip/ public/account/, public/admin/ and public/privacy/
+//   public/field-notes/, public/packing/, public/sample-trip/ public/account/, public/admin/,
+//   public/contact/, public/included/, public/questions/ and public/privacy/
 // Each page is a thin shell: <title>, description, and the component tags.
 // tools/prerender.mjs then fills the tags in for the published copy.
 // Runs in every `npm run build`.
@@ -308,6 +309,172 @@ await writeFile(
     <section class="account">
       <gta-admin></gta-admin>
       <noscript><p>This page needs JavaScript.</p></noscript>
+    </section>`,
+  })
+);
+
+// The trip form.
+await mkdir(join(root, "contact"), { recursive: true });
+await writeFile(
+  join(root, "contact", "index.html"),
+  page({
+    depth: 1,
+    title: `Book a planning call | ${site.name}`,
+    description: "Share a rough idea of your trip and ask for a free planning call.",
+    themeColor: "#14262E",
+    path: "contact/",
+    main: `    <section class="contact has-backdrop" aria-labelledby="contact-title">
+      ${backdrop("contact", { eager: true })}
+      <div class="contact-copy">
+        <h1 id="contact-title">Book a free planning call</h1>
+        <p>Share a rough idea of the trip. Only your name and email are needed, and you can add a time that suits you.</p>
+        <p class="contact-next">We confirm the time by email within two business days, or suggest the nearest one that is free.</p>
+      </div>
+      <form class="contact-form" method="POST" action="/api/contact">
+        <p class="honeypot"><label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off" /></label></p>
+        <fieldset class="form-step">
+          <legend>The trip and you</legend>
+          <div class="field-row">
+            <label class="field">
+              <span>Where to</span>
+              <input type="text" name="destination" placeholder="Paris, or not sure yet" />
+            </label>
+            <label class="field">
+              <span>Roughly when</span>
+              <input type="text" name="dates" placeholder="Late June, about a week" />
+            </label>
+          </div>
+          <div class="field-row">
+            <label class="field">
+              <span>Name</span>
+              <input type="text" name="name" autocomplete="name" required />
+            </label>
+            <label class="field">
+              <span>Email</span>
+              <input type="email" name="email" autocomplete="email" required />
+            </label>
+          </div>
+          <input type="hidden" name="time-zone" />
+        </fieldset>
+        <details class="form-more">
+          <summary>Add more details <span>Budget, pace, interests, a time for the call</span></summary>
+          <div class="form-step">
+          <div class="field-row">
+            <label class="field">
+              <span>Who's going</span>
+              <select name="travellers">
+              <option value="">Not sure yet</option>
+              <option>Just me</option>
+              <option>Two of us</option>
+              <option>Family with children</option>
+              <option>Group of friends</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Budget per person, without flights</span>
+              <select name="budget">
+              <option value="">Not sure yet</option>
+              <option>Under $1,500</option>
+              <option>$1,500 to $3,000</option>
+              <option>$3,000 to $5,000</option>
+              <option>Over $5,000</option>
+              </select>
+            </label>
+          </div>
+          <div class="choice-group" role="radiogroup" aria-labelledby="pace-label">
+            <p class="choice-label" id="pace-label">Pace</p>
+            <div class="choices">
+              <label class="choice"><input type="radio" name="pace" value="Slow" /><span>Slow</span></label>
+              <label class="choice"><input type="radio" name="pace" value="Balanced" /><span>Balanced</span></label>
+              <label class="choice"><input type="radio" name="pace" value="See it all" /><span>See it all</span></label>
+            </div>
+          </div>
+          <div class="choice-group" role="group" aria-labelledby="interests-label">
+            <p class="choice-label" id="interests-label">What you'd like more of</p>
+            <div class="choices">
+              <label class="choice"><input type="checkbox" name="interests" value="Food" /><span>Food</span></label>
+              <label class="choice"><input type="checkbox" name="interests" value="Museums" /><span>Museums</span></label>
+              <label class="choice"><input type="checkbox" name="interests" value="Beaches" /><span>Beaches</span></label>
+              <label class="choice"><input type="checkbox" name="interests" value="Theatre and music" /><span>Theatre and music</span></label>
+              <label class="choice"><input type="checkbox" name="interests" value="Walking" /><span>Walking</span></label>
+              <label class="choice"><input type="checkbox" name="interests" value="Day trips" /><span>Day trips</span></label>
+            </div>
+          </div>
+          <label class="field">
+            <span>Anything else</span>
+            <textarea name="message" rows="3" placeholder="Must-sees, mobility needs, a birthday"></textarea>
+          </label>
+          <div class="field-row">
+            <label class="field">
+              <span>Best day for a call</span>
+              <input type="date" name="call-day" />
+            </label>
+            <label class="field">
+              <span>Best time</span>
+              <select name="call-time">
+              <option value="">Any time</option>
+              <option>Morning (9 to 12)</option>
+              <option>Afternoon (12 to 5)</option>
+              <option>Evening (5 to 8)</option>
+              </select>
+            </label>
+          </div>
+          </div>
+        </details>
+        <p class="form-note">Your details are only used to plan your trip. <a href="../privacy/">Privacy</a></p>
+        <button class="btn" type="submit">Request a planning call</button>
+        <p class="form-status" role="status"></p>
+      </form>
+    </section>`,
+  })
+);
+
+// What a trip includes and costs, and the questions people ask.
+const callButton = `<p class="page-call"><a class="btn" href="../contact/">Book a free planning call</a></p>`;
+await mkdir(join(root, "included"), { recursive: true });
+await writeFile(
+  join(root, "included", "index.html"),
+  page({
+    depth: 1,
+    title: `What you get and what you pay | ${site.name}`,
+    description: "What is included in every trip we plan, and how the planning is paid for.",
+    themeColor: "#14262E",
+    path: "included/",
+    main: `    <section class="page-head is-plain">
+      <h1>What you get and what you pay</h1>
+    </section>
+    <section class="included">
+      <div class="included-halves">
+        <div>
+          <h2>What's included</h2>
+          <gta-included data-from="included"></gta-included>
+        </div>
+        <div id="fees">
+          <h2>What you pay</h2>
+          <gta-fees-note data-from="feesNote"></gta-fees-note>
+          <gta-included data-from="fees"></gta-included>
+        </div>
+      </div>
+      ${callButton}
+    </section>`,
+  })
+);
+
+await mkdir(join(root, "questions"), { recursive: true });
+await writeFile(
+  join(root, "questions", "index.html"),
+  page({
+    depth: 1,
+    title: `Questions | ${site.name}`,
+    description: "Who holds your money, what happens if you cancel, travel insurance, and what happens to your details.",
+    themeColor: "#14262E",
+    path: "questions/",
+    main: `    <section class="page-head is-plain">
+      <h1>Questions</h1>
+    </section>
+    <section class="faq-section">
+      <gta-faq data-from="faq"></gta-faq>
+      ${callButton}
     </section>`,
   })
 );

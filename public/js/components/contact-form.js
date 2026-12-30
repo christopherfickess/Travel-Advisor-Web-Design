@@ -34,7 +34,7 @@ export class ContactForm {
     return this;
   }
 
-  // Guide pages link to "?to=Paris#contact"; fill "Where to" with it.
+  // Guide pages link to "contact/?to=Paris"; fill "Where to" with it.
   prefillFromQuery(param = "to", field = "destination") {
     const value = new URLSearchParams(window.location.search).get(param);
     const input = this.form.elements[field];

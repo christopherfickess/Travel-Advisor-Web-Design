@@ -134,7 +134,7 @@ try {
   }
   {
     const { page } = pat;
-    await page.goto(`${BASE}/?to=Paris`);
+    await page.goto(`${BASE}/contact/?to=Paris`);
     await page.fill(".contact-form [name=name]", "Pat Lee");
     await page.fill(".contact-form [name=email]", "pat@example.com");
     await page.fill(".contact-form [name=dates]", "Mid June, about a week");
@@ -520,13 +520,15 @@ try {
     carryOn();
     await visitor.locator(".site-notice", { hasText: "Closed January 1 to 5." }).waitFor();
     assert.equal(await visitor.textContent(".hero h1"), "Small trips, <i>planned well</i>.");
-    assert.match(await visitor.textContent("#fees"), /Example prices[\s\S]*For example, \$150 for up to a week and \$450/);
     assert.equal(await visitor.locator(".about-copy p").count(), 2);
-    assert.match(await visitor.textContent("gta-faq"), /honeymoons/);
-    assert.equal(await visitor.locator("gta-faq a").count(), 1, "the unchanged question keeps its link");
     assert.equal(await visitor.locator("#destinations a[href='/destinations/london/']").count(), 0);
     assert.match(await visitor.textContent(".proof-strip"), /10destination guides/);
     await visitor.unroute("**/js/main.js");
+    await visitor.goto(`${BASE}/included/`);
+    await visitor.locator("#fees", { hasText: /Example prices[\s\S]*For example, \$150 for up to a week and \$450/ }).waitFor();
+    await visitor.goto(`${BASE}/questions/`);
+    await visitor.locator("gta-faq", { hasText: "honeymoons" }).waitFor();
+    assert.equal(await visitor.locator("gta-faq a").count(), 1, "the unchanged question keeps its link");
     await visitor.goto(`${BASE}/destinations/paris/`);
     await visitor.locator(".site-notice").waitFor();
     assert.equal(await visitor.locator("a[href='/destinations/london/']").count(), 0);
@@ -535,7 +537,7 @@ try {
     await page.click("[data-form=settings] > [type=submit]");
     await status("Settings saved");
     const later = await browser.newPage();
-    await later.goto(BASE);
+    await later.goto(`${BASE}/contact/`);
     await later.locator(".contact-closed", { hasText: "aren't taking new trips" }).waitFor();
     assert.ok(!(await later.locator(".contact-form").isVisible()));
     ok("reviewed settings change the public pages once merged, fees stay marked as examples, and bookings can be closed");
