@@ -175,10 +175,13 @@ try {
     await submit.click();
     assert.equal(posted.length, 0, "an empty form is not sent");
     await page.fill("[name=name]", "Pat Lee"); await page.fill("[name=email]", "pat@example.com");
+    await page.click(".form-more summary");
     await page.check("[name=pace][value=Slow]"); await page.check("[name=interests][value=Food]"); await page.check("[name=interests][value=Beaches]");
     await page.selectOption("[name=call-time]", { index: 1 });
     await page.fill("[name=call-day]", "2020-01-01");
+    await page.click(".form-more summary");
     await submit.click();
+    assert.ok(await page.isVisible("[name=call-day]"), "a mistake inside the closed details opens them");
     assert.equal(posted.length, 0, "a call day in the past is not sent");
     await page.fill("[name=call-day]", await page.getAttribute("[name=call-day]", "min"));
     await submit.click();

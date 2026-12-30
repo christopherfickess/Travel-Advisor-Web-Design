@@ -75,21 +75,12 @@
       <gta-portal-preview data-from="sampleTrip"></gta-portal-preview>
     </section>
 
-    <section class="when" id="when" aria-labelledby="when-title">
-      <div class="section-head">
-        <h2 id="when-title">Where to go in&hellip;</h2>
-        <p>Pick a month to see which guides are in season.</p>
-      </div>
-      <gta-months data-from="destinationOrder"></gta-months>
-    </section>
-
     <section class="trips" id="destinations" aria-labelledby="dest-title">
       <div class="section-head">
         <h2 id="dest-title">Destinations</h2>
         <p>Places we know well, each with a full guide: when to go, where to stay, and a sample plan.</p>
       </div>
-      <gta-pills data-from="destinationOrder"></gta-pills>
-      <gta-destination-grid data-from="destinationOrder"></gta-destination-grid>
+      <gta-destination-picks data-from="destinationOrder"></gta-destination-picks>
     </section>
 
     <section class="trips-sample" id="trips" aria-labelledby="trips-title">
@@ -110,14 +101,18 @@
     </section>
 
     <section class="included" id="included" aria-labelledby="included-title">
-      <h2 id="included-title">What's included</h2>
-      <gta-included data-from="included"></gta-included>
-    </section>
-
-    <section class="included fees" id="fees" aria-labelledby="fees-title">
-      <h2 id="fees-title">What you pay</h2>
-      <gta-fees-note data-from="feesNote"></gta-fees-note>
-      <gta-included data-from="fees"></gta-included>
+      <h2 id="included-title">What you get and what you pay</h2>
+      <div class="included-halves">
+        <div>
+          <h3>What's included</h3>
+          <gta-included data-from="included"></gta-included>
+        </div>
+        <div id="fees">
+          <h3>What you pay</h3>
+          <gta-fees-note data-from="feesNote"></gta-fees-note>
+          <gta-included data-from="fees"></gta-included>
+        </div>
+      </div>
     </section>
 
     <section class="faq-section" id="faq" aria-labelledby="faq-title">
@@ -125,21 +120,17 @@
       <gta-faq data-from="faq"></gta-faq>
     </section>
 
-    <section class="quote" aria-label="Book a call">
-      <gta-quote data-from="quote"></gta-quote>
-    </section>
-
     <section class="contact has-backdrop" id="contact" aria-labelledby="contact-title">
       <img class="backdrop" data-backdrop="contact" src="/img/new-york/nyc-central-park-960.webp" srcset="/img/new-york/nyc-central-park-640.webp 640w, /img/new-york/nyc-central-park-960.webp 960w, /img/new-york/nyc-central-park-1600.webp 1600w" sizes="(max-width: 860px) 160vw, 100vw" width="1600" height="844" alt="" loading="lazy" decoding="async" />
       <div class="contact-copy">
         <h2 id="contact-title">Book a free planning call</h2>
-        <p>Share a rough idea of the trip and pick a time that suits you. Only your name and email are needed.</p>
+        <p>Share a rough idea of the trip. Only your name and email are needed, and you can add a time that suits you.</p>
         <p class="contact-next">We confirm the time by email within two business days, or suggest the nearest one that is free.</p>
       </div>
       <form class="contact-form" method="POST" action="/api/contact">
         <p class="honeypot"><label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off" /></label></p>
         <fieldset class="form-step">
-          <legend>The trip</legend>
+          <legend>The trip and you</legend>
           <div class="field-row">
             <label class="field">
               <span>Where to</span>
@@ -150,6 +141,21 @@
               <input type="text" name="dates" placeholder="Late June, about a week" />
             </label>
           </div>
+          <div class="field-row">
+            <label class="field">
+              <span>Name</span>
+              <input type="text" name="name" autocomplete="name" required />
+            </label>
+            <label class="field">
+              <span>Email</span>
+              <input type="email" name="email" autocomplete="email" required />
+            </label>
+          </div>
+          <input type="hidden" name="time-zone" />
+        </fieldset>
+        <details class="form-more">
+          <summary>Add more details <span>Budget, pace, interests, a time for the call</span></summary>
+          <div class="form-step">
           <div class="field-row">
             <label class="field">
               <span>Who's going</span>
@@ -172,9 +178,6 @@
               </select>
             </label>
           </div>
-        </fieldset>
-        <fieldset class="form-step">
-          <legend>How you like to travel</legend>
           <div class="choice-group" role="radiogroup" aria-labelledby="pace-label">
             <p class="choice-label" id="pace-label">Pace</p>
             <div class="choices">
@@ -198,19 +201,6 @@
             <span>Anything else</span>
             <textarea name="message" rows="3" placeholder="Must-sees, mobility needs, a birthday"></textarea>
           </label>
-        </fieldset>
-        <fieldset class="form-step">
-          <legend>You and your call</legend>
-          <div class="field-row">
-            <label class="field">
-              <span>Name</span>
-              <input type="text" name="name" autocomplete="name" required />
-            </label>
-            <label class="field">
-              <span>Email</span>
-              <input type="email" name="email" autocomplete="email" required />
-            </label>
-          </div>
           <div class="field-row">
             <label class="field">
               <span>Best day for a call</span>
@@ -226,8 +216,8 @@
               </select>
             </label>
           </div>
-          <input type="hidden" name="time-zone" />
-        </fieldset>
+          </div>
+        </details>
         <p class="form-note">Your details are only used to plan your trip. <a href="./privacy/">Privacy</a></p>
         <button class="btn" type="submit">Request a planning call</button>
         <p class="form-status" role="status"></p>

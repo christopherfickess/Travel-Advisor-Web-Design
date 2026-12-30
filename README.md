@@ -214,6 +214,7 @@ as a custom tag that reads its content by path via `data-from`:
 | `<gta-steps>` | `StepList` | numbered "How it works" steps |
 | `<gta-destination>` | `DestinationCard` | one city card in its own colour |
 | `<gta-destination-grid>` | `DestinationGrid` | all cards; `grouped` for region headings, `data-exclude` to skip one |
+| `<gta-destination-picks>` | `DestinationPicks` | four cards on the home page (`homeDestinations` in `js/data.js`) and a link to all of them; a sideways swipe on phones |
 | `<gta-guide>` | `GuidePage` | a full guide, composed of the components below; picks the header style from the data |
 | `<gta-photo-hero>` | `PhotoHero` | full-bleed cross-fading photos with a scene index, using `Slideshow` and `Photo` |
 | `<gta-gallery>` | `PhotoGallery` | "From our trip" mosaic; wide photos span two columns |
@@ -226,7 +227,7 @@ as a custom tag that reads its content by path via `data-from`:
 | `<gta-about>` | `About` | about the business, beside our own photos. Has no advisor's name, portrait or story until there is a real one to add (`about` in `js/data.js`) |
 | `<gta-fees-note>` | `FeesNote` | says the prices under "What you pay" are examples (`feesNote` in `js/data.js`). Set real fees and clear the note together |
 | `<gta-portal>` | `ClientPortal` | the sample client page: days, bookings, checklist, messages. A demo, so nothing is saved or sent |
-| `<gta-portal-preview>` | `PortalPreview` | a few of its bookings, on the home page |
+| `<gta-portal-preview>` | `PortalPreview` | two of its bookings, on the home page |
 | `<gta-account>` | `AccountPage` | sign up, sign in, backup codes, profile photo, saved trips and past requests |
 | `<gta-trip>` | `TripPage` | a trip an admin planned, as its client sees it. Draws the same page as `ClientPortal` |
 | `<gta-admin>` | `AdminPage` | the admins' page, with one `admin-*.js` file for each kind of view |

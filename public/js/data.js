@@ -106,6 +106,10 @@ export const content = {
 
   proof: countGuides(destinationOrder),
 
+  // The four guides under Destinations on the home page. They differ from the
+  // sample trips below, so the page shows each place once.
+  homeDestinations: ["london", "barcelona", "curacao", "san-diego"],
+
   // Guides shown as sample trips on the home page.
   featuredTrips: ["paris", "new-york", "antigua"],
 
@@ -143,12 +147,6 @@ export const content = {
     { q: "Can you plan somewhere without a guide here?", a: "Ask on the call. If we don't know a place well enough to plan it properly, we'll say so." },
     { q: "What happens to the details I send?", a: "They come to us and are used only to plan your trip. The privacy page says exactly what is collected.", link: { label: "Read the privacy page", href: "privacy/" } },
   ],
-
-  quote: {
-    title: "Ready to plan the trip?",
-    points: ["A day-by-day plan within a week", "Every booking on one page", "Someone to message while you travel"],
-    cta: { label: "Book a free planning call", href: "#contact" },
-  },
 
   privacy: [
     { term: "What the form collects", text: "Your name, your email address, and whatever you choose to tell us about the trip." },

@@ -9,6 +9,8 @@ export class ContactForm {
       event.preventDefault();
       this.send();
     });
+    // The browser can't point at a mistake inside a closed "Add more details".
+    form.addEventListener("invalid", (event) => event.target.closest("details")?.setAttribute("open", ""), true);
   }
 
   static attach(selector = "form.contact-form") {

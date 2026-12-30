@@ -35,6 +35,25 @@ export class DestinationCard extends Component {
   }
 }
 
+// <gta-destination-picks data-from="destinationOrder">
+// A few destinations for the home page, which phones show as a sideways swipe.
+// When the owner hides one of the picks, the next guide takes its place.
+export class DestinationPicks extends Component {
+  static tag = "gta-destination-picks";
+  static count = 4;
+
+  render(order) {
+    const picks = resolve("homeDestinations").filter((slug) => order.includes(slug));
+    const slugs = [...new Set([...picks, ...order])].slice(0, this.constructor.count);
+    return html`
+      <div class="destination-grid swipe">
+        ${slugs.map((slug) => html`<gta-destination data-from="destinations.${slug}" data-slug="${slug}"></gta-destination>`)}
+      </div>
+      <a class="btn btn-ghost see-all" href="${link("destinations/")}">See all ${order.length} destinations</a>
+    `;
+  }
+}
+
 // <gta-destination-grid data-from="destinationOrder" [grouped] [data-exclude="london"]>
 // All destinations, optionally grouped by region, composed of DestinationCards.
 export class DestinationGrid extends Component {

@@ -8,7 +8,6 @@
 export const backdrops = {
   home: { file: "img/nassau/nassau-beach", width: 1600, height: 1146, tall: true },
   how: { file: "img/antigua/antigua-sunset-clouds", width: 1600, height: 646, tall: true },
-  quote: { file: "img/curacao/curacao-sunset", width: 1600, height: 646 },
   contact: { file: "img/new-york/nyc-central-park", width: 1600, height: 844, tall: true },
   destinations: { file: "img/antigua/antigua-turquoise-beach", width: 1600, height: 646 },
   "field-notes": { file: "img/valencia/valencia-arts-sciences", width: 1600, height: 739 },

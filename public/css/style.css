@@ -175,6 +175,7 @@ gta-facts,
 gta-seasons,
 gta-destination,
 gta-destination-grid,
+gta-destination-picks,
 gta-guide,
 gta-photo-hero,
 gta-day-trips,
@@ -2052,43 +2053,6 @@ main > .pills-row {
   max-width: 60ch;
 }
 
-/* quote block */
-main > .quote {
-  padding-top: 0;
-}
-
-.quote-block {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.5rem 2.5rem;
-  padding: clamp(1.75rem, 1rem + 3vw, 3rem);
-  border-radius: 18px;
-  background: var(--ink);
-  color: var(--mist);
-}
-
-.quote-block h2 {
-  font-size: var(--t-xl);
-}
-
-.quote-points {
-  display: grid;
-  gap: 0.4rem;
-  margin: 1rem 0 0;
-  padding: 0;
-  list-style: none;
-  color: #c3cfcb;
-}
-
-.quote-points li::before {
-  content: "\2713";
-  margin-right: 0.6rem;
-  font-family: system-ui, sans-serif;
-  color: var(--saffron);
-}
-
 /* footer: the destinations as stops along a route (same dots as the itinerary) */
 gta-footer {
   background: var(--paper);
@@ -2411,9 +2375,6 @@ gta-header.is-open .menu-icon i:last-child {
     padding-right: 0;
   }
 
-  .quote-block .btn {
-    width: 100%;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2934,8 +2895,7 @@ main > .has-backdrop,
   --scrim: linear-gradient(rgba(12, 24, 30, 0.64), rgba(12, 24, 30, 0.64));
 }
 
-.has-backdrop .steps p,
-.has-backdrop .quote-points {
+.has-backdrop .steps p {
   color: #e6ecea;
 }
 
@@ -3117,7 +3077,7 @@ gta-portal:not(:has(*)) {
 }
 
 gta-portal-preview:not(:has(*)) {
-  min-height: 420px;
+  min-height: 280px;
 }
 
 .portal-demo {
@@ -3504,11 +3464,6 @@ gta-about {
   margin-top: 0.35rem;
   font-size: var(--t-sm);
   font-style: italic;
-}
-
-main > .fees {
-  border-top: 0;
-  padding-top: 0;
 }
 
 @media (max-width: 860px) {
@@ -4363,7 +4318,7 @@ gta-trip > .account-status {
 [data-changing~="faq"] gta-faq,
 [data-changing~="shortTripFee"] [data-from="fees"],
 [data-changing~="longTripFee"] [data-from="fees"],
-[data-changing~="hiddenGuides"] :is([data-from="destinationOrder"], [data-from="featuredTrips"], gta-proof, .foot-stops, .stop-nav),
+[data-changing~="hiddenGuides"] :is([data-from="destinationOrder"], [data-from="featuredTrips"], gta-proof, .foot-stops, .foot-stops-link, .stop-nav),
 [data-changing~="featuredGuides"] [data-from="featuredTrips"] {
   visibility: hidden;
 }
@@ -5135,4 +5090,123 @@ gta-trip > .account-status {
 .admin-card:focus {
   outline: 2px solid var(--petrol);
   outline-offset: 3px;
+}
+
+/* ==========================================================
+   v3.4 - a shorter home page.
+   ========================================================== */
+.see-all {
+  margin-top: 1.5rem;
+}
+
+.included-halves {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2.5rem clamp(2rem, 1rem + 4vw, 5rem);
+  margin-top: 2rem;
+}
+
+.included-halves h3 {
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--rule);
+  font-size: var(--t-lg);
+}
+
+.included-halves .included-list {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  margin-top: 1.25rem;
+}
+
+.form-more {
+  border-bottom: 1px solid var(--rule);
+}
+
+.form-more summary {
+  position: relative;
+  padding: 0 2rem 1.25rem 0;
+  font-family: var(--serif);
+  font-size: var(--t-lg);
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+}
+
+.form-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.form-more summary::after {
+  content: "+";
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-weight: 300;
+  color: var(--petrol);
+}
+
+.form-more[open] summary::after {
+  content: "\2212";
+}
+
+.form-more summary span {
+  display: block;
+  margin-top: 0.2rem;
+  font-family: var(--display);
+  font-size: var(--t-sm);
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.form-more .form-step {
+  border-bottom: 0;
+}
+
+.foot-stops-link {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .included-halves {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  /* Cards in one row. The next one shows at the edge, so it is clear there is more. */
+  .swipe {
+    display: flex;
+    gap: 0.75rem;
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 0 var(--gutter) 0.5rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding: 0 var(--gutter);
+    scrollbar-width: none;
+  }
+
+  .swipe::-webkit-scrollbar {
+    display: none;
+  }
+
+  .swipe > * {
+    flex: 0 0 82%;
+    scroll-snap-align: start;
+  }
+
+  .swipe .destination {
+    height: 100%;
+  }
+
+  .foot-stops {
+    display: none;
+  }
+
+  .foot-stops-link {
+    display: inline-block;
+    font-family: var(--display);
+    font-weight: 600;
+  }
 }

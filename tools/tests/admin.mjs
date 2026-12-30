@@ -138,6 +138,7 @@ try {
     await page.fill(".contact-form [name=name]", "Pat Lee");
     await page.fill(".contact-form [name=email]", "pat@example.com");
     await page.fill(".contact-form [name=dates]", "Mid June, about a week");
+    await page.click(".form-more summary");
     await page.fill(".contact-form [name=message]", "Slow mornings, please.");
     await page.selectOption(".contact-form [name=travellers]", "Two of us");
     await page.click(".contact-form [type=submit]");
