@@ -2958,6 +2958,15 @@ main > .page-head.has-backdrop,
 /* ==========================================================
    v2.4 - privacy page and the note under the contact form.
    ========================================================== */
+.form-demo {
+  padding: 0.7rem 0.9rem;
+  border-radius: 10px;
+  background: var(--saffron);
+  color: #14262e;
+  font-size: var(--t-base);
+  line-height: 1.5;
+}
+
 .form-note {
   font-size: var(--t-sm);
   color: var(--ink-soft);
