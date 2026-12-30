@@ -212,6 +212,16 @@ gta-itinerary:not(:has(*)) {
 /* ---------- header ---------- */
 /* The host element is what sticks: sticky only works relative to the
    parent, and the inner <header> fills this host exactly. */
+/* Above the header. It scrolls away and the header stays. */
+.demo-bar {
+  padding: 0.45rem var(--gutter);
+  background: var(--ink);
+  color: var(--mist);
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  text-align: center;
+}
+
 gta-header {
   position: sticky;
   top: 0;
@@ -3377,6 +3387,7 @@ gta-portal-preview:not(:has(*)) {
 
 /* On paper: the plan and the bookings, nothing else. */
 @media print {
+  .demo-bar,
   body:has(gta-portal) gta-header,
   body:has(gta-portal) gta-footer,
   .portal-actions,
