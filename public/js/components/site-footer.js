@@ -1,7 +1,7 @@
 import { Component, html, link, resolve } from "../core.js";
 
 // <gta-footer data-from="site">
-// Brand, destinations (one link on phones) and quick links, outside links, and (on phones) the
+// Brand, destination and quick links, outside links, and (on phones) the
 // fixed action bar. The bar lives here because every page has a footer.
 export class SiteFooter extends Component {
   static tag = "gta-footer";
@@ -20,7 +20,6 @@ export class SiteFooter extends Component {
               (slug) => html`<li><a href="${link(`destinations/${slug}/`)}"><span class="stop-name">${places[slug].name}</span><span class="stop-where">${places[slug].country}</span></a></li>`
             )}
           </ul>
-          <a class="foot-stops-link" href="${link("destinations/")}">See all ${order.length} destinations</a>
         </nav>
         <div class="foot-base">
           <div class="foot-about">

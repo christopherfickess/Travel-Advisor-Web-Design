@@ -4314,7 +4314,7 @@ gta-trip > .account-status {
 [data-changing~="faq"] gta-faq,
 [data-changing~="shortTripFee"] [data-from="fees"],
 [data-changing~="longTripFee"] [data-from="fees"],
-[data-changing~="hiddenGuides"] :is([data-from="destinationOrder"], [data-from="featuredTrips"], gta-proof, .foot-stops, .foot-stops-link, .stop-nav),
+[data-changing~="hiddenGuides"] :is([data-from="destinationOrder"], [data-from="featuredTrips"], gta-proof, .foot-stops, .stop-nav),
 [data-changing~="featuredGuides"] [data-from="featuredTrips"] {
   visibility: hidden;
 }
@@ -5228,10 +5228,6 @@ main > .page-head + :is(.included, .faq-section) {
   border-bottom: 0;
 }
 
-.foot-stops-link {
-  display: none;
-}
-
 @media (max-width: 860px) {
   .included-halves,
   .more {
@@ -5264,14 +5260,66 @@ main > .page-head + :is(.included, .faq-section) {
   .swipe .destination {
     height: 100%;
   }
+}
 
-  .foot-stops {
-    display: none;
+/* How it works: each step opens with a tap. */
+.steps summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  list-style: none;
+  cursor: pointer;
+}
+
+.steps summary::-webkit-details-marker {
+  display: none;
+}
+
+.steps summary::after {
+  content: "+";
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-weight: 300;
+  line-height: 1;
+  color: var(--saffron);
+}
+
+.steps details[open] summary::after {
+  content: "\2212";
+}
+
+@media (max-width: 560px) {
+  .steps {
+    gap: 0;
   }
 
-  .foot-stops-link {
-    display: inline-block;
-    font-family: var(--display);
-    font-weight: 600;
+  /* The number sits beside the title, so a closed step is one line. */
+  .steps li {
+    display: grid;
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+    align-items: baseline;
+    padding-top: 0;
+    border-top-width: 1px;
+  }
+
+  .steps li:last-child {
+    border-bottom: 1px solid var(--saffron);
+  }
+
+  .steps li::before {
+    margin-bottom: 0;
+  }
+
+  .steps summary {
+    padding: 1rem 0;
+  }
+
+  .steps h3 {
+    margin-bottom: 0;
+  }
+
+  .steps details p {
+    padding: 0 1.5rem 1.1rem 0;
   }
 }

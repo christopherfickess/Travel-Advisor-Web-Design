@@ -98,7 +98,7 @@ export const content = {
   },
 
   steps: [
-    { title: "Planning call", text: "Thirty minutes on where, when, budget, and pace: how early you like to start and how much you want to see." },
+    { title: "Start with a call", text: "Thirty minutes on where, when, budget, and pace: how early you like to start and how much you want to see." },
     { title: "Draft itinerary", text: "Within a week you get a day-by-day plan with stays, travel times, and reservations to make. Revise it as often as you need." },
     { title: "Bookings", text: "Flights, hotels, transfers, and tours get booked and confirmed, with every confirmation on your own trip page." },
     { title: "While you're away", text: "One contact for delays, changes, and where to eat tonight. You message, your advisor sorts it out." },

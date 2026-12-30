@@ -211,7 +211,7 @@ as a custom tag that reads its content by path via `data-from`:
 | `<gta-header>` | `SiteHeader` | brand, nav, CTA; `open()` / `close()` / `toggle()` for the phone menu; marks the current section |
 | `<gta-footer>` | `SiteFooter` | footer and links |
 | `<gta-itinerary>` | `ItineraryCard` | a sample plan drawn as a route (home hero and every guide) |
-| `<gta-steps>` | `StepList` | numbered "How it works" steps |
+| `<gta-steps>` | `StepList` | numbered "How it works" steps that open with a tap; closed at first on phones |
 | `<gta-destination>` | `DestinationCard` | one city card in its own colour |
 | `<gta-destination-grid>` | `DestinationGrid` | all cards; `grouped` for region headings, `data-exclude` to skip one |
 | `<gta-destination-picks>` | `DestinationPicks` | four cards on the home page (`homeDestinations` in `js/data.js`) and a link to all of them; a sideways swipe on phones |

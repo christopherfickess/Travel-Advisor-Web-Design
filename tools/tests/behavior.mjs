@@ -117,6 +117,18 @@ try {
     await page.waitForFunction(() => !document.querySelector("main").inert, null, { timeout: 5000 });
     await t.done(); ok("phone menu keeps the keyboard inside, and lets go when closed or when the screen widens");
   }
+  // ---------- how it works ----------
+  {
+    const t = await open("/");
+    const { page } = t;
+    const steps = () => page.$$eval(".steps details", (all) => all.map((step) => step.open));
+    assert.deepEqual(await steps(), [true, true, true, true], "a wide screen shows every step");
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.waitForFunction(() => !document.querySelector(".steps details[open]"), null, { timeout: 5000 });
+    await page.click(".steps summary >> nth=1");
+    assert.deepEqual(await steps(), [false, true, false, false], "a tap opens one step");
+    await t.done(); ok("how it works: steps are closed on phones and open with a tap");
+  }
   // ---------- content without scripts, and missing pages ----------
   {
     const ctx = await browser.newContext({ javaScriptEnabled: false });
