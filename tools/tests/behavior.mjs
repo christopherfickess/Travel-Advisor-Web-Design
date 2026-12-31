@@ -142,6 +142,7 @@ try {
     const missing = await page.goto(BASE + "/some/old/address/");
     assert.equal(missing.status(), 404);
     assert.ok(await page.getByRole("link", { name: "Paris" }).first().isVisible(), "a missing page offers the destinations");
+    assert.equal(await page.getByRole("link", { name: "Go to the home page" }).getAttribute("href"), "/", "its links work from any address");
     await ctx.close(); ok("pages show their content without scripts, and a wrong address gets a helpful page");
   }
   // ---------- daily costs in local money ----------

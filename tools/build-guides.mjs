@@ -501,6 +501,12 @@ await writeFile(
 );
 
 // Shown for any address that doesn't exist (not_found_handling in wrangler.jsonc).
+const missingLinks = [
+  ["#trips", "Sample trips", "Day-by-day plans you can read now"],
+  ["included/", "What's included", "What we do, and what you pay"],
+  ["questions/", "Questions", "Money, changes and cancelling"],
+  ["contact/", "Book a call", "Tell us roughly where and when"],
+];
 await writeFile(
   join(root, "404.html"),
   page({
@@ -508,12 +514,20 @@ await writeFile(
     description: "This page does not exist.",
     themeColor: "#14262E",
     indexed: false,
-    main: `    <section class="page-head is-plain">
+    main: `    <section class="page-head has-backdrop">
+      ${backdrop("destinations", { eager: true })}
+      <p class="missing-code">Error 404</p>
       <h1>We can't find that page</h1>
-      <p>The address may have changed or been mistyped. Try one of our destinations, or <a href="${site.base}">go to the home page</a>.</p>
+      <p>The address may have a typo, or the page may have moved. Here is the way back.</p>
+      <div class="hero-actions">
+        <a class="btn" href="${site.base}">Go to the home page</a>
+        <a class="btn btn-ghost" href="${site.base}destinations/">Browse destinations</a>
+      </div>
     </section>
-    <section class="pills-row">
-      <gta-pills data-from="destinationOrder"></gta-pills>
+    <section class="missing-links" aria-label="Other pages">
+      <ul>
+        ${missingLinks.map(([href, name, text]) => `<li><a href="${site.base}${href}"><strong>${name}</strong><span>${text}</span></a></li>`).join("\n        ")}
+      </ul>
     </section>`,
   })
 );
