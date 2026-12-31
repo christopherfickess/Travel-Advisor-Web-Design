@@ -332,6 +332,7 @@ await writeFile(
         <p class="contact-next">We confirm the time by email within two business days, or suggest the nearest one that is free.</p>
       </div>
       <form class="contact-form" method="POST" action="/api/contact">
+        <p class="form-demo"><strong>This is a demo form.</strong> No real trip gets planned, so please don't send a real request.</p>
         <p class="honeypot"><label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off" /></label></p>
         <fieldset class="form-step">
           <legend>The trip and you</legend>
@@ -423,7 +424,7 @@ await writeFile(
           </div>
         </details>
         <p class="form-note">Your details are only used to plan your trip. <a href="../privacy/">Privacy</a></p>
-        <button class="btn" type="submit">Request a planning call</button>
+        <button class="btn" type="submit">Send demo request</button>
         <p class="form-status" role="status"></p>
       </form>
     </section>`,
