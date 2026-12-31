@@ -2924,6 +2924,54 @@ main > .page-head.has-backdrop,
   font-size: clamp(2rem, 1.2rem + 3vw, 3.4rem);
 }
 
+/* the "page not found" page */
+.page-head .missing-code {
+  margin: 0 0 0.5rem;
+  font-family: var(--display);
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.missing-links {
+  max-width: calc(var(--max) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: clamp(2rem, 1rem + 3vw, 3.5rem) var(--gutter);
+}
+
+.missing-links ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.missing-links a {
+  display: grid;
+  gap: 0.2rem;
+  height: 100%;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.missing-links a:hover {
+  border-color: var(--petrol);
+}
+
+.missing-links strong {
+  font-family: var(--display);
+  font-weight: 600;
+}
+
+.missing-links span {
+  color: var(--ink-soft);
+}
+
 /* contact: the form sits on its own sheet */
 .contact.has-backdrop {
   --scrim: linear-gradient(to right, rgba(12, 24, 30, 0.75), rgba(12, 24, 30, 0.4));
