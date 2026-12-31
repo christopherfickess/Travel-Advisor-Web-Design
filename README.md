@@ -118,6 +118,7 @@ public/                       the site's source
   account/                    customer accounts and their trips   (generated)
   admin/                      the admins' page                    (generated)
   privacy/                    what is collected, and why          (generated)
+  security/                   how the site is protected           (generated)
   404.html                    shown for a wrong address           (generated)
   sitemap.xml, robots.txt     for search engines                  (generated)
   _headers                    security headers, and how long browsers keep photos and fonts

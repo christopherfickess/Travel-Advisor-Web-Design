@@ -72,6 +72,7 @@ export const content = {
       { label: "Travel essentials", href: "packing/" },
       { label: "Your account", href: "account/" },
       { label: "Privacy", href: "privacy/" },
+      { label: "Security", href: "security/" },
       { label: "More projects", href: "https://fickess.starlight-dogfood.me/projects/", external: true },
     ],
   },

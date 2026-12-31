@@ -133,7 +133,7 @@ try {
   {
     const ctx = await browser.newContext({ javaScriptEnabled: false });
     const page = await ctx.newPage();
-    for (const [path, text] of [["/", "How it works"], ["/questions/", "Who holds my money?"], ["/included/", "What you pay"], ["/contact/", "Roughly when"], ["/destinations/paris/", "Where to stay and wander"], ["/field-notes/seattle-by-light-rail/", "Westlake"], ["/privacy/", "What the form collects"]]) {
+    for (const [path, text] of [["/", "How it works"], ["/questions/", "Who holds my money?"], ["/included/", "What you pay"], ["/contact/", "Roughly when"], ["/destinations/paris/", "Where to stay and wander"], ["/field-notes/seattle-by-light-rail/", "Westlake"], ["/privacy/", "What the form collects"], ["/security/", "Signing in"]]) {
       await page.goto(BASE + path);
       assert.ok(await page.getByText(text).first().isVisible(), `${path} shows its content without scripts`);
       assert.equal(await page.locator("h1").count(), 1, path);

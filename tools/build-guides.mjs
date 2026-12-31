@@ -3,7 +3,7 @@
 //   public/destinations/index.html        (all destinations)
 //   public/destinations/<slug>/index.html (one guide each)
 //   public/field-notes/, public/packing/, public/sample-trip/ public/account/, public/admin/,
-//   public/contact/, public/included/, public/questions/ and public/privacy/
+//   public/contact/, public/included/, public/questions/, public/privacy/ and public/security/
 // Each page is a thin shell: <title>, description, and the component tags.
 // tools/prerender.mjs then fills the tags in for the published copy.
 // Runs in every `npm run build`.
@@ -245,7 +245,7 @@ await writeFile(
     themeColor: "#14262E",
     path: "account/",
     indexed: false,
-    main: `    <p class="portal-demo"><strong>Demo accounts only.</strong> Use a password you use nowhere else, and never enter passport or card numbers. <a href="../privacy/">What we keep</a></p>
+    main: `    <p class="portal-demo"><strong>Demo accounts only.</strong> Use a password you use nowhere else, and never enter passport or card numbers. <a href="../privacy/">What we keep</a> and <a href="../security/">how it's protected</a></p>
     <section class="page-head is-plain">
       <h1>Your account</h1>
     </section>
@@ -497,6 +497,90 @@ await writeFile(
     </section>
     <section class="privacy">
       <gta-definitions data-from="privacy"></gta-definitions>
+    </section>`,
+  })
+);
+
+// How the site is protected. The page is public: say what is protected and why, but not exact limits,
+// the admin page or Cloudflare rules. It describes worker/, public/_headers and .github/workflows/, so
+// change it when they do. The text is here and not in data.js, which every visitor downloads.
+const protections = [
+  {
+    title: "Signing in",
+    items: [
+      ["Passkey or password", "With a passkey, your fingerprint or face stays on your device and we hold only the public half of the key. There is no password to steal, and the passkey won't work on a look-alike site."],
+      ["A second step", "You can add an authenticator app on top of either one. Each of its codes works only once."],
+      ["Scrambled, not stored", "Passwords go through scrypt, a one-way scramble that is slow on purpose, so stolen data is expensive to guess from. Sign-ins, backup codes and reset links are kept only as one-way scrambles too."],
+      ["Proof again for big changes", "Changing how you sign in, or deleting the account, needs a recent sign-in."],
+      ["A warning by email", "A sign-in from a new device or a changed password sends an email to your confirmed address."],
+      ["No hints for strangers", "A wrong password and an unknown username get the same answer. So does asking for a reset link, whether or not the account exists."],
+    ],
+  },
+  {
+    title: "Your trip",
+    items: [
+      ["Who can open it", "Only you and the people who run the site can open a trip we plan for you. You see it once your advisor shares it."],
+      ["Why we confirm your address", "Anyone can type your email address into a form. A trip planned for that address only shows up in an account that has confirmed it."],
+      ["Your own data", "The security settings in your account list your signed-in devices and can sign them out. You can also download your data or delete the account there."],
+    ],
+  },
+  {
+    title: "Slowing down abuse",
+    items: [
+      ["Limits on requests", "The trip form and the accounts limit how many requests one network can send, and refuse requests sent from other websites."],
+      ["Limits on guessing", "Wrong passwords are counted by account and by network. Too many pause password sign-in for a while. Passkeys and backup codes keep working, so someone else's guessing doesn't lock you out."],
+      ["People, not bots", "Creating an account needs Cloudflare's Turnstile check. Account emails have limits too, so nobody can use the site to flood an inbox."],
+    ],
+  },
+  {
+    title: "What your browser is told to refuse",
+    intro: "Every page comes with security headers, which are instructions for your browser.",
+    items: [
+      ["Content-Security-Policy", "Scripts, styles, fonts and images load only from this site, and code written into a page doesn't run. The one outside script allowed is the Turnstile check, and only on the account page."],
+      ["Strict-Transport-Security", "After your first visit, your browser refuses to open the site without encryption."],
+      ["X-Frame-Options", "No site can show these pages inside its own to trick you into clicking something."],
+      ["Permissions-Policy", "The site gives up access to your camera, microphone, location and other device features."],
+      ["X-Content-Type-Options", "Browsers treat each file as the type we say it is, so a harmless-looking file can't run as a script."],
+      ["Referrer-Policy", "When you follow a link to another site, it learns which site you came from, but not which page."],
+    ],
+  },
+  {
+    title: "When something fails",
+    items: [
+      ["The bot check", "New accounts wait until it is back. Nobody gets through unchecked, and existing accounts sign in as usual."],
+      ["The accounts database", "Nobody can sign in until it is back. The guides are plain files and the trip form still reaches us, so both keep working."],
+      ["Account emails", "Signing in still works, and backup codes cover a forgotten password."],
+      ["A test", "Tests try to break these rules on every change, and again before it goes live. If one fails then, the version that is already live stays up."],
+    ],
+  },
+];
+await mkdir(join(root, "security"), { recursive: true });
+await writeFile(
+  join(root, "security", "index.html"),
+  page({
+    depth: 1,
+    title: `How this site is protected | ${site.name}`,
+    description: "How we protect your account and your trip, and what happens when one of those protections fails.",
+    themeColor: "#14262E",
+    path: "security/",
+    main: `    <section class="page-head is-plain">
+      <h1>How this site is protected</h1>
+      <p>Gredin Travel Advisor is a sample business with demo accounts, but the protection is real. This is how it works, and what happens when part of it fails.</p>
+    </section>
+${protections
+  .map(
+    ({ title, intro, items }) => `    <section class="protection">
+      <h2>${esc(title)}</h2>${intro ? `\n      <p>${esc(intro)}</p>` : ""}
+      <dl class="definition-list">
+${items.map(([term, text]) => `        <div><dt>${esc(term)}</dt><dd>${esc(text)}</dd></div>`).join("\n")}
+      </dl>
+    </section>`
+  )
+  .join("\n")}
+    <section class="protection">
+      <h2>A trade-off we chose</h2>
+      <p>A backup code gets you in without the authenticator app, because a lost phone usually takes the app with it. That makes each code as valuable as a key. The codes are long, random, shown once and work once, but please keep them somewhere safe.</p>
+      <p>The <a href="../privacy/">privacy page</a> lists what we keep and how to have it deleted. If you find a security problem, please <a href="../contact/">tell us</a>.</p>
     </section>`,
   })
 );
